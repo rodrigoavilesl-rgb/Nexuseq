@@ -87,3 +87,26 @@ class EqAudioProcessorTest {
         assertTrue(p.peakMeter in 0.45f..0.52f)
     }
 }
+
+class EqAudioProcessorFloatTest {
+    @Test fun float32_boostedSignal_isLimitedBelowCeiling() {
+        val p = EqAudioProcessor()
+        p.setChain(listOf(FilterSpec(FilterType.PEAKING, 1000.0, 12.0, 1.0)), 6.0)
+        p.configure(AudioProcessor.AudioFormat(96000, 2, C.ENCODING_PCM_FLOAT))
+        p.flush()
+        val frames = 96000
+        val inp = ByteBuffer.allocate(frames * 2 * 4).order(ByteOrder.LITTLE_ENDIAN)
+        for (n in 0 until frames) {
+            val v = (0.9 * sin(2 * PI * 1000.0 * n / 96000)).toFloat()
+            inp.putFloat(v); inp.putFloat(v)
+        }
+        inp.flip()
+        p.queueInput(inp)
+        val out = p.output.order(ByteOrder.LITTLE_ENDIAN)
+        var peak = 0f
+        while (out.remaining() >= 4) peak = maxOf(peak, abs(out.getFloat()))
+        val ceiling = 10.0.pow(-1.0 / 20.0)
+        assertTrue("peak=$peak", peak <= ceiling + 1e-4)
+        assertTrue("peak=$peak", peak > 0.5f)
+    }
+}

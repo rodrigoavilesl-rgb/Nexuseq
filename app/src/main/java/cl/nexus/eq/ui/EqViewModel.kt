@@ -41,7 +41,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var customPresets by mutableStateOf(customStore.list()); private set
 
     /** Cadena completa: filtros del preset/AutoEQ + 10 bandas, máximo [MAX_FILTERS]. */
-    fun chain(): List<FilterSpec> = (baseFilters + EqMath.bandsToFilters(bandGains.toDoubleArray())).take(MAX_FILTERS)
+    fun chain(): List<FilterSpec> = buildChain(baseFilters, bandGains.toDoubleArray(), MAX_FILTERS)
 
     fun preampDb(): Double = if (autoPreamp) EqMath.autoPreampDb(chain(), EqMath.DEFAULT_FS) else manualPreampDb
 

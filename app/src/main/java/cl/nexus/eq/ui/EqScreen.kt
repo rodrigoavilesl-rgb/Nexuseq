@@ -169,7 +169,7 @@ fun AmpCard(vm: EqViewModel, peak: Float) {
             Box(Modifier.fillMaxWidth(frac).height(10.dp).background(color, Nx.Shape))
         }
         Text(
-            "PICO ${"%.1f".format(dbfs)} dBFS" + if (limiting) " · LIMITADOR ACTUANDO" else "",
+            "PICO (REPRODUCTOR DE ARCHIVOS) ${"%.1f".format(dbfs)} dBFS" + if (limiting) " · LIMITADOR ACTUANDO" else "",
             color = if (limiting) Nx.Red else Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {

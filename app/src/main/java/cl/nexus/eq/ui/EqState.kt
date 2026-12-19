@@ -13,3 +13,10 @@ fun snapAmp(db: Double): Double = clampAmp((db / AMP_STEP_DB).roundToInt() * AMP
 
 /** Ganancia total de entrada: preamp (auto o manual) + amplificador, con tope de +12 dB. */
 fun totalGainDb(preampDb: Double, ampDb: Double): Double = (preampDb + ampDb).coerceAtMost(MAX_AMP_DB)
+
+/**
+ * Cadena de filtros: primero los del preset/AutoEQ, luego solo las bandas con ganancia ≠ 0
+ * (así las 10 bandas planas no gastan filtros ni CPU), con tope de [maxFilters].
+ */
+fun buildChain(base: List<cl.nexus.eq.dsp.FilterSpec>, bandGains: DoubleArray, maxFilters: Int = 20): List<cl.nexus.eq.dsp.FilterSpec> =
+    (base + cl.nexus.eq.dsp.EqMath.bandsToFilters(bandGains).filter { it.gainDb != 0.0 }).take(maxFilters)

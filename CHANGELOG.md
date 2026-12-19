@@ -5,6 +5,7 @@
 ### Corregido
 - **Los presets no sonaban en Spotify/Deezer/Apple Music.** El modo sistema solo recibía los 10 sliders; los filtros del preset y de AutoEQ nunca llegaban a `DynamicsProcessing`. Ahora la cadena completa se evalúa con `EqMath.responseDb` y se mapea a 31 bandas (≈ 1/3 de octava).
 - Mover un slider o cambiar de preset actualiza en vivo las sesiones ya enganchadas (antes solo contaba al enganchar).
+- Las 10 bandas planas ya no consumen filtros: la cadena solo incluye bandas con ganancia ≠ 0 (antes un AutoEQ de 11+ filtros perdía bandas por el tope de 20).
 - Ruta de archivos: el recorte duro a ±1.0 se reemplazó por un limitador de picos (techo −1 dBFS).
 
 ### Nuevo
