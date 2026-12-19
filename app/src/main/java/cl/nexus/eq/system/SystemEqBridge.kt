@@ -20,6 +20,15 @@ object SystemEqBridge {
         sessionCount = n
     }
 
+    /** Último evento de enlace (para diagnosticar desde la UI). */
+    @Volatile
+    var lastEvent: String = "sin eventos todavía"
+        private set
+
+    fun log(msg: String) {
+        lastEvent = msg
+    }
+
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun update(filters: List<FilterSpec>, preampDb: Double, ampDb: Double) {

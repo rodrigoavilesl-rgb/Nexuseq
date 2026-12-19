@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.2.1 — 2026-12-19 (versionCode 5; `NexusEQ-v2.2.1-lite-debug.apk` / `NexusEQ-v2.2.1-debug.apk`)
+
+### Corregido
+- **Spotify no se enganchaba.** Dos causas probables: (1) el broadcast de sesión inicia el servicio desde segundo plano y Android 12+ lo bloquea salvo que la app no tenga restricción de batería; el error se tragaba en silencio; (2) la pantalla que Spotify abre en «Ecualizador» traía la sesión de audio pero la app la ignoraba. Ahora esa pantalla **engancha la sesión directamente desde primer plano** (donde Android siempre lo permite) y el broadcast queda como camino secundario.
+- **Faders de bandas movidos por accidente al hacer scroll** (dejaban, p. ej., una caída en 16 kHz). Ahora el fader solo se agarra cerca del punto blanco; el resto del área deja desplazar la pantalla.
+
+### Nuevo
+- Línea **«Último evento»** en la primera tarjeta: dice qué recibió o por qué falló el enlace (broadcast recibido/ignorado, servicio bloqueado, efecto no creado).
+- Botón **«Quitar restricción de batería»**.
+
 ## v2.2.0 — 2026-12-19 (archivo vigente: `NexusEQ-v2.2.0-debug.apk`, versionCode 4)
 
 ### Variantes

@@ -4,8 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -186,24 +188,34 @@ fun AmpCard(vm: EqViewModel, peak: Float) {
     }
 }
 
-/** Fader vertical ±12 dB con paso de 0.5 dB. */
+/**
+ * Fader vertical ±12 dB (paso 0.5 dB). Solo se agarra cerca del pulgar: el resto del área
+ * no consume el gesto, así la pantalla se puede desplazar sin mover las bandas por accidente.
+ */
 @Composable
 private fun VerticalFader(value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
+    val current by rememberUpdatedState(value)
     Canvas(
-        modifier
-            .pointerInput(Unit) {
-                detectTapGestures { o -> onChange(fromY(o.y, size.height.toFloat())) }
+        modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val h = size.height.toFloat()
+                val thumbY = ((12 - current) / 24 * h).toFloat()
+                if (abs(down.position.y - thumbY) > 44.dp.toPx()) return@awaitEachGesture
+                down.consume()
+                drag(down.id) { change ->
+                    change.consume()
+                    onChange(fromY(change.position.y, h))
+                }
             }
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ -> onChange(fromY(change.position.y, size.height.toFloat())) }
-            },
+        },
     ) {
         val cx = size.width / 2
         drawLine(Nx.Border, Offset(cx, 0f), Offset(cx, size.height), 4f)
         drawLine(Nx.Muted, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1f)
         val ty = ((12 - value) / 24 * size.height).toFloat()
         drawLine(if (abs(value) < 0.05) Nx.Calypso else Nx.Orange, Offset(cx, size.height / 2), Offset(cx, ty), 6f)
-        drawCircle(Nx.Text, 10f, Offset(cx, ty))
+        drawCircle(Nx.Text, 14f, Offset(cx, ty))
     }
 }
 
@@ -224,12 +236,12 @@ fun BandsCard(vm: EqViewModel) {
                 }
             }
         }
-        TextButton(onClick = { vm.resetBands() }) { Text("RESTABLECER BANDAS", color = Nx.Calypso, fontSize = 12.sp) }
+        TextButton(onClick = { vm.resetBands() }) { Text("RESTABLECER BANDAS (ARRASTRA DESDE EL PUNTO BLANCO)", color = Nx.Calypso, fontSize = 12.sp) }
     }
 }
 
 @Composable
-fun NowPlayingCard(state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int, onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit, format: String, importMessage: String?) {
+fun NowPlayingCard(state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int, diag: String, onOpenBattery: () -> Unit, onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit, format: String, importMessage: String?) {
     Card("AHORA SUENA") {
         if (state != null && transport != null) {
             Text(state.source.uppercase(), color = Nx.Calypso, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
@@ -272,6 +284,8 @@ fun NowPlayingCard(state: TransportState?, transport: Transport?, hasAccess: Boo
             "ENLACE CON SPOTIFY: " + if (links > 0) "$links sesión(es) enganchada(s)" else "en espera (reproduce algo en Spotify)",
             color = linkColor, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
+        Text("Último evento: $diag", color = Nx.Muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+        TextButton(onClick = onOpenBattery) { Text("QUITAR RESTRICCIÓN DE BATERÍA", color = Nx.Yellow, fontSize = 12.sp) }
         Text("Spotify › Configuración › Calidad del audio › Ecualizador › NEXUS.EQ", color = Nx.Muted, fontSize = 10.sp)
     }
 }
@@ -280,7 +294,7 @@ fun NowPlayingCard(state: TransportState?, transport: Transport?, hasAccess: Boo
 @Composable
 fun EqScreen(
     vm: EqViewModel, peak: Float, format: String,
-    state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int,
+    state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int, diag: String, onOpenBattery: () -> Unit,
     onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Nx.Bg).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -289,7 +303,7 @@ fun EqScreen(
             Spacer(Modifier.width(8.dp))
             Text("v" + cl.nexus.eq.BuildConfig.VERSION_NAME + if (cl.nexus.eq.BuildConfig.NOW_PLAYING) "" else " lite", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
-        NowPlayingCard(state, transport, hasAccess, links, onOpenAccess, onOpenAudio, onOpenAutoEq, format, vm.importMessage)
+        NowPlayingCard(state, transport, hasAccess, links, diag, onOpenBattery, onOpenAccess, onOpenAudio, onOpenAutoEq, format, vm.importMessage)
         CurveCard(vm)
         PresetCard(vm)
         AmpCard(vm, peak)

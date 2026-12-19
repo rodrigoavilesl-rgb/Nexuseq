@@ -45,9 +45,10 @@ class SystemEqService : Service() {
                 false, 0, true, MBC_BANDS, true, BandMapper.BANDS, true,
             ).build()
             DynamicsProcessing(0, session, config)
-        }.getOrNull() ?: return
+        }.onFailure { SystemEqBridge.log("no se pudo crear el efecto en la sesión $session: ${it.javaClass.simpleName} ${it.message}") }
+            .getOrNull() ?: return
         sessions[session] = dp
-        if (!apply(dp)) discard(session)
+        if (!apply(dp)) discard(session) else SystemEqBridge.log("enganchada la sesión $session")
         SystemEqBridge.publishSessionCount(sessions.size)
     }
 

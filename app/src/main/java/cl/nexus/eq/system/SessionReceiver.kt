@@ -10,14 +10,19 @@ import androidx.core.content.ContextCompat
 class SessionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val session = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, AudioEffect.ERROR_BAD_VALUE)
-        val pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME) ?: return
-        if (pkg !in ALLOWED_PACKAGES || session <= 0) return
-        val action = when (intent.action) {
-            AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> SystemEqService.ACTION_ATTACH
-            AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> SystemEqService.ACTION_DETACH
-            else -> return
+        val pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)
+        val short = intent.action?.substringAfterLast('.')
+        val action = resolveSessionAction(intent.action, session, pkg, ALLOWED_PACKAGES)
+        if (action == null) {
+            SystemEqBridge.log("broadcast ignorado: $short pkg=$pkg sesión=$session")
+            return
         }
+        SystemEqBridge.log("recibido $short de $pkg sesión=$session → iniciando servicio")
         val svc = Intent(context, SystemEqService::class.java).setAction(action).putExtra(SystemEqService.EXTRA_SESSION, session)
-        runCatching { ContextCompat.startForegroundService(context, svc) }
+        try {
+            ContextCompat.startForegroundService(context, svc)
+        } catch (e: Exception) {
+            SystemEqBridge.log("Android bloqueó el servicio (${e.javaClass.simpleName}). Quita la restricción de batería de NEXUS.EQ")
+        }
     }
 }
