@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.4.0 — Rediseño metal · fuego · tecnología
+- Interfaz reorganizada en 4 pestañas inferiores: AHORA (reproducción, enlace Spotify, archivos/AutoEQ, batería), PRESETS, MEZCLA (Graves/Medios/Agudos + Amplificador) y BANDAS (10 bandas, avanzado).
+- Cabecera fija: logo de llama, LED de enlace con Spotify, ganancia total y curva de respuesta siempre visible.
+- Tema acero cepillado con remaches, trazos y botones con degradé de fuego (#C13832 → #E55302 → #F4AA00), LEDs con halo y fondo con cuadrícula técnica y brasas.
+- Medidor de pico de 24 segmentos LED (calypso → amarillo → rojo; rojo = limitador actuando). Lógica en `MeterLogic.kt`, 7 tests nuevos (total 105).
+- Sliders sin puntos de graduación; faders de banda con pulgar metálico.
+- Sin cambios de DSP ni de enlace con Spotify.
+
 ## v2.3.0 — 2026-12-19 (versionCode 6; `NexusEQ-v2.3.0-lite-debug.apk` / `NexusEQ-v2.3.0-debug.apk`)
 
 ### Nuevo

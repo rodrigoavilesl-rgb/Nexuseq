@@ -11,8 +11,8 @@ android {
         applicationId = "cl.nexus.eq.v2"
         minSdk = 28
         targetSdk = 34
-        versionCode = 6
-        versionName = "2.3.0"
+        versionCode = 7
+        versionName = "2.4.0"
     }
     buildFeatures {
         compose = true
