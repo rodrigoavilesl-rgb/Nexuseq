@@ -1,0 +1,58 @@
+# Changelog
+
+## v2.1.0 — 2026-12-19 (archivo vigente: `NexusEQ-v2.1.0-debug.apk`, versionCode 3)
+
+### Corregido
+- **Los presets no sonaban en Spotify/Deezer/Apple Music.** El modo sistema solo recibía los 10 sliders; los filtros del preset y de AutoEQ nunca llegaban a `DynamicsProcessing`. Ahora la cadena completa se evalúa con `EqMath.responseDb` y se mapea a 31 bandas (≈ 1/3 de octava).
+- Mover un slider o cambiar de preset actualiza en vivo las sesiones ya enganchadas (antes solo contaba al enganchar).
+- Ruta de archivos: el recorte duro a ±1.0 se reemplazó por un limitador de picos (techo −1 dBFS).
+
+### Nuevo
+- **30 presets** en 7 categorías: Base, Graves, Géneros, Voz, Situación, **Estudio** y **Hi-Fi / Hi-Res**.
+- **Estudio:** referencia plana (corte subsónico 22 Hz), BBC Dip, objetivos tipo Harman (parlantes, over-ear, in-ear), translation tipo Auratone (400 Hz–6 kHz), aire de mastering.
+- **Hi-Fi / Hi-Res:** aire 10–16 kHz, tilt cálido para escucha larga, compensación de bajo volumen tipo ISO 226.
+- **Amplificador** 0 a +12 dB (pasos de 0,5): ganancia total = preamp + amp (tope +12 dB), compresor suave en modo sistema, limitador siempre activo, medidor de pico con aviso «limitador actuando».
+- **Presets propios** con nombre (guardar / borrar). El id antiguo `graves` migra a `bass_boost`.
+- **Hi-Res:** biquads verificados a 44,1 / 48 / 96 / 192 kHz; salida PCM float en archivos (24/32 bit sin truncar); la UI muestra frecuencia y formato en reproducción.
+
+### Notas
+- Las curvas Harman/BBC/ISO 226 son **aproximaciones paramétricas** de 1–3 filtros, no mediciones oficiales; los Harman asumen un audífono de respuesta plana.
+- El código fuente de v2.0.0 no estaba en el repo: se recreó desde el APK decompilado (misma arquitectura y `applicationId cl.nexus.eq.v2`).
+- La firma debug de este APK es distinta a la de v2.0.0: **desinstala la v2.0.0 antes de instalar** (no hay datos que perder).
+
+### Auditoría de presets (generada por `PresetReportTest`, 48 kHz)
+Pico = máxima respuesta antes del preamp; preamp auto = −pico (garantiza ≤ 0 dB tras compensar).
+
+| Preset | Categoría | Filtros | Pico (dB) | Preamp auto (dB) | 50 Hz | 1 kHz | 10 kHz |
+|---|---|---|---|---|---|---|---|
+| `plano` | Base | 0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |
+| `bass_boost` | Graves | 1 | +7.0 | -7.0 | +6.7 | +0.0 | +0.0 |
+| `bass_extremo` | Graves | 3 | +10.2 | -10.2 | +10.2 | -0.2 | -0.0 |
+| `bass_reducer` | Graves | 1 | +0.0 | +0.0 | -5.8 | -0.0 | -0.0 |
+| `electronica` | Géneros | 3 | +4.4 | -4.4 | +2.9 | -0.1 | +1.6 |
+| `rock` | Géneros | 4 | +3.0 | -3.0 | +2.6 | -0.1 | +1.2 |
+| `metal` | Géneros | 4 | +3.0 | -3.0 | +2.5 | -0.3 | +2.5 |
+| `pop` | Géneros | 3 | +1.5 | -1.5 | +0.6 | +0.1 | +0.8 |
+| `hiphop` | Géneros | 4 | +5.4 | -5.4 | +4.2 | +0.1 | +0.9 |
+| `jazz` | Géneros | 3 | +1.5 | -1.5 | +1.5 | +0.4 | +0.8 |
+| `clasica` | Géneros | 2 | +1.5 | -1.5 | +1.0 | +0.0 | +1.1 |
+| `voces` | Voz | 3 | +2.0 | -2.0 | -8.8 | +0.1 | +0.1 |
+| `podcast` | Voz | 4 | +2.4 | -2.4 | -10.7 | +0.2 | -0.2 |
+| `cine` | Situación | 3 | +4.0 | -4.0 | +3.4 | +0.3 | +1.7 |
+| `ruta` | Situación | 4 | +5.0 | -5.0 | +4.2 | +0.4 | +2.4 |
+| `nocturno` | Situación | 3 | +3.0 | -3.0 | +2.8 | -0.5 | -1.9 |
+| `audifonos` | Situación | 3 | +2.5 | -2.5 | +2.3 | -0.2 | -0.8 |
+| `parlante_pequeno` | Situación | 4 | +3.5 | -3.5 | -4.8 | +0.3 | +1.4 |
+| `loudness` | Situación | 3 | +5.0 | -5.0 | +4.7 | -0.2 | +2.9 |
+| `claridad` | Situación | 3 | +2.5 | -2.5 | -0.1 | -0.0 | +1.3 |
+| `estudio_referencia` | Estudio | 1 | +0.0 | +0.0 | -0.2 | -0.0 | -0.0 |
+| `bbc_dip` | Estudio | 1 | +0.0 | +0.0 | -0.0 | -0.8 | -0.2 |
+| `harman_sala` | Estudio | 2 | +5.0 | -5.0 | +4.7 | -0.3 | -1.9 |
+| `harman_over_ear` | Estudio | 3 | +5.0 | -5.0 | +4.7 | +0.2 | -0.9 |
+| `harman_in_ear` | Estudio | 3 | +7.0 | -7.0 | +6.6 | +0.3 | -1.1 |
+| `mezcla_translation` | Estudio | 2 | +0.7 | -0.7 | -36.1 | +0.5 | -10.5 |
+| `master_aire` | Estudio | 3 | +2.4 | -2.4 | -0.3 | -0.1 | +0.8 |
+| `hires_aire` | Hi-Fi / Hi-Res | 2 | +3.3 | -3.3 | +0.0 | +0.0 | +1.6 |
+| `audiofilo_tilt` | Hi-Fi / Hi-Res | 2 | +1.5 | -1.5 | +1.3 | -0.0 | -1.3 |
+| `iso226_bajo_volumen` | Hi-Fi / Hi-Res | 3 | +6.4 | -6.4 | +5.6 | -0.1 | +1.4 |
+
