@@ -1,0 +1,23 @@
+package cl.nexus.eq.system
+
+import cl.nexus.eq.dsp.FilterSpec
+import cl.nexus.eq.dsp.FilterType
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SystemEqBridgeTest {
+    @Test fun update_storesFullChain_andNotifiesListeners() {
+        var calls = 0
+        val l = { calls++; Unit }
+        SystemEqBridge.addListener(l)
+        val f = listOf(FilterSpec(FilterType.PEAKING, 1000.0, 3.0, 1.0))
+        SystemEqBridge.update(f, -3.0, 6.0)
+        assertEquals(f, SystemEqBridge.snapshot.filters)
+        assertEquals(-3.0, SystemEqBridge.snapshot.preampDb, 0.0)
+        assertEquals(6.0, SystemEqBridge.snapshot.ampDb, 0.0)
+        assertEquals(1, calls)
+        SystemEqBridge.removeListener(l)
+        SystemEqBridge.update(emptyList(), 0.0, 0.0)
+        assertEquals(1, calls)
+    }
+}
