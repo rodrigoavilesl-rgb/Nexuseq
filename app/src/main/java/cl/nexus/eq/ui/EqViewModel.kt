@@ -39,6 +39,8 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var autoPreamp by mutableStateOf(true); private set
     var manualPreampDb by mutableStateOf(0.0); private set
     var ampDb by mutableStateOf(0.0); private set
+    var spacePct by mutableStateOf(0); private set
+    var bassBoostPct by mutableStateOf(0); private set
     var importMessage by mutableStateOf<String?>(null); private set
     var customPresets by mutableStateOf(customStore.list()); private set
 
@@ -81,6 +83,22 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setManualPreamp(db: Double) {
         manualPreampDb = db
+        apply()
+    }
+
+    fun setSpace(pct: Int) { spacePct = pct.coerceIn(0, 100); pushEffects() }
+
+    fun setBassBoost(pct: Int) { bassBoostPct = pct.coerceIn(0, 100); pushEffects() }
+
+    private fun pushEffects() = SystemEqBridge.updateEffects(spacePct * 10, bassBoostPct * 10)
+
+    /** Un toque: graves con cuerpo, brillo, amplificador y efecto estéreo al máximo. */
+    fun partyMode() {
+        Presets.byId("bass_boost")?.let { selectPreset(it) }
+        bassDb = 3.0; trebleDb = 2.0
+        ampDb = snapAmp(4.0)
+        spacePct = 100; bassBoostPct = 60
+        pushEffects()
         apply()
     }
 

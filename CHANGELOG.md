@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.5.0 — Fiesta: estéreo y bass boost de sistema
+- Pestaña MEZCLA: panel FIESTA con botón MODO FIESTA (preset Bass Boost, tono +3/+2, amp +4, estéreo 100 %, bass boost 60 %), slider Estéreo y slider Bass boost.
+- `SystemEqService` engancha además `Virtualizer` y `BassBoost` por sesión (opcionales; el evento de enlace informa estéreo=sí/no).
+- Límite: el efecto depende del fabricante; muchos equipos no virtualizan por Bluetooth.
+- 106 tests.
+
 ## v2.4.0 — Rediseño metal · fuego · tecnología
 - Interfaz reorganizada en 4 pestañas inferiores: AHORA (reproducción, enlace Spotify, archivos/AutoEQ, batería), PRESETS, MEZCLA (Graves/Medios/Agudos + Amplificador) y BANDAS (10 bandas, avanzado).
 - Cabecera fija: logo de llama, LED de enlace con Spotify, ganancia total y curva de respuesta siempre visible.

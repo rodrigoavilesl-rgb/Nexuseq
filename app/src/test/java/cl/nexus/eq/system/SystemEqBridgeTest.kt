@@ -27,4 +27,17 @@ class SystemEqBridgeTest {
         SystemEqBridge.publishSessionCount(0)
         assertEquals(0, SystemEqBridge.sessionCount)
     }
+
+    @org.junit.Test
+    fun effects_are_clamped_and_notify() {
+        var calls = 0
+        val l: () -> Unit = { calls++ }
+        SystemEqBridge.addListener(l)
+        SystemEqBridge.updateEffects(5000, -20)
+        org.junit.Assert.assertEquals(1000, SystemEqBridge.spaceStrength)
+        org.junit.Assert.assertEquals(0, SystemEqBridge.bassStrength)
+        org.junit.Assert.assertEquals(1, calls)
+        SystemEqBridge.removeListener(l)
+        SystemEqBridge.updateEffects(0, 0)
+    }
 }

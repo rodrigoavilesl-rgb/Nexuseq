@@ -207,6 +207,28 @@ fun ToneCard(vm: EqViewModel) {
 }
 
 @Composable
+fun SpaceCard(vm: EqViewModel) {
+    Panel("FIESTA · ESTÉREO Y GRAVES") {
+        MetalButton("MODO FIESTA", { vm.partyMode() }, Modifier.fillMaxWidth(), primary = true)
+        Spacer(Modifier.height(8.dp))
+        @Composable
+        fun row(label: String, hint: String, v: Int, onChange: (Int) -> Unit) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(92.dp)) {
+                    Text(label, color = Nx.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(hint, color = Nx.Muted, fontSize = 9.sp)
+                }
+                Slider(value = v.toFloat(), onValueChange = { onChange(it.roundToInt()) }, valueRange = 0f..100f, modifier = Modifier.weight(1f), colors = fireSliderColors())
+                Text("$v%", color = if (v == 0) Nx.Muted else Nx.Yellow, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(48.dp))
+            }
+        }
+        row("Estéreo", "amplitud (Spotify)", vm.spacePct) { vm.setSpace(it) }
+        row("Bass boost", "graves profundos", vm.bassBoostPct) { vm.setBassBoost(it) }
+        Mono("Depende del celular: si el último evento (pestaña AHORA) dice estéreo=no, tu equipo no lo ofrece para Bluetooth.", Nx.Muted, 10)
+    }
+}
+
+@Composable
 fun AmpCard(vm: EqViewModel, peak: Float) {
     Panel("AMPLIFICADOR") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -378,7 +400,7 @@ fun EqScreen(
                     }
                 }
                 1 -> PresetsTab(vm)
-                2 -> { ToneCard(vm); AmpCard(vm, peak) }
+                2 -> { SpaceCard(vm); ToneCard(vm); AmpCard(vm, peak) }
                 else -> BandsCard(vm)
             }
             Spacer(Modifier.height(4.dp))

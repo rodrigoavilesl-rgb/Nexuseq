@@ -5,7 +5,9 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Virtualizer
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -16,7 +18,8 @@ import cl.nexus.eq.ui.totalGainDb
  * y lo mantiene sincronizado con [SystemEqBridge].
  */
 class SystemEqService : Service() {
-    private val sessions = LinkedHashMap<Int, DynamicsProcessing>()
+    private class Fx(val dp: DynamicsProcessing, val virt: Virtualizer?, val bass: BassBoost?)
+    private val sessions = LinkedHashMap<Int, Fx>()
     private val listener: () -> Unit = { reapplyAll() }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -47,24 +50,58 @@ class SystemEqService : Service() {
             DynamicsProcessing(0, session, config)
         }.onFailure { SystemEqBridge.log("no se pudo crear el efecto en la sesión $session: ${it.javaClass.simpleName} ${it.message}") }
             .getOrNull() ?: return
-        sessions[session] = dp
-        if (!apply(dp)) discard(session) else SystemEqBridge.log("enganchada la sesión $session")
+        val virt = runCatching { Virtualizer(0, session) }.getOrNull()
+        val bass = runCatching { BassBoost(0, session) }.getOrNull()
+        val fx = Fx(dp, virt, bass)
+        sessions[session] = fx
+        if (!apply(fx)) discard(session) else {
+            SystemEqBridge.log("enganchada la sesión $session · estéreo=${if (virt != null) "sí" else "no"} bass=${if (bass != null) "sí" else "no"}")
+        }
         SystemEqBridge.publishSessionCount(sessions.size)
     }
 
     private fun detach(session: Int) {
-        sessions.remove(session)?.release()
+        sessions.remove(session)?.let { release(it) }
         SystemEqBridge.publishSessionCount(sessions.size)
+    }
+
+    private fun release(fx: Fx) {
+        runCatching { fx.virt?.release() }
+        runCatching { fx.bass?.release() }
+        runCatching { fx.dp.release() }
     }
 
     private fun discard(session: Int) = detach(session)
 
     private fun reapplyAll() {
-        for ((id, dp) in sessions.entries.toList()) if (!apply(dp)) discard(id)
+        for ((id, fx) in sessions.entries.toList()) if (!apply(fx)) discard(id)
     }
 
     /** Devuelve false si la sesión ya no es válida. */
-    private fun apply(dp: DynamicsProcessing): Boolean = try {
+    private fun apply(fx: Fx): Boolean {
+        applyEffects(fx)
+        return applyDp(fx.dp)
+    }
+
+    /** Virtualizer y BassBoost son opcionales: en muchos equipos no soportan Bluetooth. */
+    private fun applyEffects(fx: Fx) {
+        val space = SystemEqBridge.spaceStrength
+        val bass = SystemEqBridge.bassStrength
+        fx.virt?.let { v ->
+            runCatching {
+                if (space > 0 && v.strengthSupported) v.setStrength(space.toShort())
+                v.enabled = space > 0
+            }.onFailure { SystemEqBridge.log("estéreo no disponible: ${it.javaClass.simpleName}") }
+        }
+        fx.bass?.let { b ->
+            runCatching {
+                if (bass > 0 && b.strengthSupported) b.setStrength(bass.toShort())
+                b.enabled = bass > 0
+            }.onFailure { SystemEqBridge.log("bass boost no disponible: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    private fun applyDp(dp: DynamicsProcessing): Boolean = try {
         val s = SystemEqBridge.snapshot
         val gains = BandMapper.gainsDb(s.filters)
         dp.setInputGainAllChannelsTo(totalGainDb(s.preampDb, s.ampDb).toFloat())
@@ -100,7 +137,7 @@ class SystemEqService : Service() {
 
     override fun onDestroy() {
         SystemEqBridge.removeListener(listener)
-        sessions.values.forEach { runCatching { it.release() } }
+        sessions.values.forEach { release(it) }
         sessions.clear()
         SystemEqBridge.publishSessionCount(0)
         super.onDestroy()

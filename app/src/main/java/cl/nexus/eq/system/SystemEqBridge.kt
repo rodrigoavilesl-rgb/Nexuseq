@@ -29,6 +29,23 @@ object SystemEqBridge {
         lastEvent = msg
     }
 
+    /** Efectos de sistema (Virtualizer / BassBoost), fuerza 0..1000 como en Android. */
+    @Volatile
+    var spaceStrength: Int = 0
+        private set
+
+    @Volatile
+    var bassStrength: Int = 0
+        private set
+
+    fun clampStrength(v: Int): Int = v.coerceIn(0, 1000)
+
+    fun updateEffects(space: Int, bass: Int) {
+        spaceStrength = clampStrength(space)
+        bassStrength = clampStrength(bass)
+        listeners.forEach { it() }
+    }
+
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun update(filters: List<FilterSpec>, preampDb: Double, ampDb: Double) {
