@@ -225,6 +225,31 @@ private fun fromY(y: Float, h: Float): Double {
 }
 
 @Composable
+fun ToneCard(vm: EqViewModel) {
+    Card("TONO RÁPIDO · GRAVES, MEDIOS, AGUDOS") {
+        @Composable
+        fun row(label: String, hint: String, value: Double, onChange: (Double) -> Unit) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(92.dp)) {
+                    Text(label, color = Nx.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(hint, color = Nx.Muted, fontSize = 9.sp)
+                }
+                Slider(
+                    value = value.toFloat(), onValueChange = { onChange(it.toDouble()) },
+                    valueRange = -12f..12f, steps = 47, modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(thumbColor = Nx.Orange, activeTrackColor = Nx.Orange, inactiveTrackColor = Nx.Border),
+                )
+                Text(fmt(value), color = if (value == 0.0) Nx.Muted else Nx.Orange, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(48.dp))
+            }
+        }
+        row("Graves", "bombo, bajo", vm.bassDb) { vm.setBass(it) }
+        row("Medios", "voces, guitarras", vm.midDb) { vm.setMid(it) }
+        row("Agudos", "brillo, platillos", vm.trebleDb) { vm.setTreble(it) }
+        TextButton(onClick = { vm.resetTone() }) { Text("RESTABLECER TONO", color = Nx.Calypso, fontSize = 12.sp) }
+    }
+}
+
+@Composable
 fun BandsCard(vm: EqViewModel) {
     Card("ECUALIZADOR · 10 BANDAS") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -306,6 +331,7 @@ fun EqScreen(
         NowPlayingCard(state, transport, hasAccess, links, diag, onOpenBattery, onOpenAccess, onOpenAudio, onOpenAutoEq, format, vm.importMessage)
         CurveCard(vm)
         PresetCard(vm)
+        ToneCard(vm)
         AmpCard(vm, peak)
         BandsCard(vm)
     }

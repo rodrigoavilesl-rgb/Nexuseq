@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.3.0 — 2026-12-19 (versionCode 6; `NexusEQ-v2.3.0-lite-debug.apk` / `NexusEQ-v2.3.0-debug.apk`)
+
+### Nuevo
+- **Tono rápido:** tres controles (Graves, Medios, Agudos, ±12 dB en pasos de 0,5) para ajustar sin tocar las 10 bandas. Graves = shelf a 120 Hz, Medios = campana a 1,5 kHz, Agudos = shelf a 6 kHz. Se suman al preset y a las bandas (orden de la cadena: preset → tono → bandas, tope 20 filtros). «Guardar curva actual como preset» también incluye el tono.
+
 ## v2.2.1 — 2026-12-19 (versionCode 5; `NexusEQ-v2.2.1-lite-debug.apk` / `NexusEQ-v2.2.1-debug.apk`)
 
 ### Corregido

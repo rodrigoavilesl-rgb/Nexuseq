@@ -33,6 +33,9 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var presetId by mutableStateOf("plano"); private set
     var baseFilters by mutableStateOf<List<FilterSpec>>(emptyList()); private set
     val bandGains = mutableStateListOf<Double>().apply { repeat(10) { add(0.0) } }
+    var bassDb by mutableStateOf(0.0); private set
+    var midDb by mutableStateOf(0.0); private set
+    var trebleDb by mutableStateOf(0.0); private set
     var autoPreamp by mutableStateOf(true); private set
     var manualPreampDb by mutableStateOf(0.0); private set
     var ampDb by mutableStateOf(0.0); private set
@@ -40,7 +43,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var customPresets by mutableStateOf(customStore.list()); private set
 
     /** Cadena completa: filtros del preset/AutoEQ + 10 bandas, máximo [MAX_FILTERS]. */
-    fun chain(): List<FilterSpec> = buildChain(baseFilters, bandGains.toDoubleArray(), MAX_FILTERS)
+    fun chain(): List<FilterSpec> = buildChain(baseFilters, bandGains.toDoubleArray(), MAX_FILTERS, toneFilters(bassDb, midDb, trebleDb))
 
     fun preampDb(): Double = if (autoPreamp) EqMath.autoPreampDb(chain(), EqMath.DEFAULT_FS) else manualPreampDb
 
@@ -54,6 +57,15 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBand(index: Int, value: Double) {
         bandGains[index] = value
+        apply()
+    }
+
+    fun setBass(db: Double) { bassDb = snapTone(db); apply() }
+    fun setMid(db: Double) { midDb = snapTone(db); apply() }
+    fun setTreble(db: Double) { trebleDb = snapTone(db); apply() }
+
+    fun resetTone() {
+        bassDb = 0.0; midDb = 0.0; trebleDb = 0.0
         apply()
     }
 
@@ -83,6 +95,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         presetId = p.id
         baseFilters = p.filters
         resetBandsSilently()
+        bassDb = 0.0; midDb = 0.0; trebleDb = 0.0
         apply()
         true
     } catch (e: IllegalArgumentException) {
