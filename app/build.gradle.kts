@@ -14,7 +14,22 @@ android {
         versionCode = 4
         versionName = "2.2.0"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    flavorDimensions += "feat"
+    productFlavors {
+        // full: incluye «Ahora suena» (pide Acceso a notificaciones). lite: sin ese permiso (esquiva Play Protect).
+        create("full") {
+            dimension = "feat"
+            buildConfigField("boolean", "NOW_PLAYING", "true")
+        }
+        create("lite") {
+            dimension = "feat"
+            buildConfigField("boolean", "NOW_PLAYING", "false")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

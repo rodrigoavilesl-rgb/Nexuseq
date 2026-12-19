@@ -17,8 +17,8 @@ App nativa en Kotlin y Jetpack Compose. Dos rutas de audio:
 Requiere JDK 17+, Android SDK 34 y Gradle 8.7+ (o Android Studio).
 
 ```
-gradle :app:testDebugUnitTest   # 61+ tests JVM: matemática, presets, limitador, mapeo, persistencia
-gradle :app:assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+gradle :app:testFullDebugUnitTest   # 61+ tests JVM: matemática, presets, limitador, mapeo, persistencia
+gradle :app:assembleFullDebug :app:assembleLiteDebug   # app/build/outputs/apk/{full,lite}/debug/
 ```
 Requisito en el teléfono: Android 9 (API 28) o superior.
 

@@ -2,6 +2,11 @@
 
 ## v2.2.0 — 2026-12-19 (archivo vigente: `NexusEQ-v2.2.0-debug.apk`, versionCode 4)
 
+### Variantes
+- `NexusEQ-v2.2.0-debug.apk` (**full**): incluye «Ahora suena» y pide Acceso a notificaciones.
+- `NexusEQ-v2.2.0-lite-debug.apk` (**lite**): idéntica pero **sin** el permiso de notificaciones (Play Protect suele bloquear instalaciones externas que lo piden). Sin control de pista de Spotify; conserva ecualizador, amplificador, presets, indicador de enlace y reproductor de archivos. Mismo paquete y firma: se puede pasar de una a otra como actualización.
+- Compilar: `gradle :app:assembleFullDebug :app:assembleLiteDebug`; tests: `gradle :app:testFullDebugUnitTest`.
+
 ### Nuevo
 - **Tarjeta «Ahora suena»:** muestra la canción de Spotify/Deezer/Apple Music (título, artista, barra de avance con tiempo) y permite **anterior, play/pausa, siguiente y adelantar/retroceder** desde NEXUS.EQ. Funciona con cualquier app de música con sesión de medios; si hay un archivo local sonando, manda el local.
 - Requiere dar **Acceso a notificaciones** a NEXUS.EQ (botón en la tarjeta). Sin ese permiso Android no deja leer ni controlar la sesión de otra app.

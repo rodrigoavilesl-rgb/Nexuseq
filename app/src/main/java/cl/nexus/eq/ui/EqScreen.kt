@@ -287,7 +287,7 @@ fun EqScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("NEXUS.EQ", color = Nx.Orange, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.width(8.dp))
-            Text("v2.2.0", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Text("v" + cl.nexus.eq.BuildConfig.VERSION_NAME + if (cl.nexus.eq.BuildConfig.NOW_PLAYING) "" else " lite", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
         NowPlayingCard(state, transport, hasAccess, links, onOpenAccess, onOpenAudio, onOpenAutoEq, format, vm.importMessage)
         CurveCard(vm)

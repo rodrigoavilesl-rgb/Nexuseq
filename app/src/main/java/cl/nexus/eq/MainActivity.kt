@@ -77,9 +77,9 @@ class MainActivity : ComponentActivity() {
                     while (true) {
                         peak = vm.engine.eq.peakMeter
                         format = vm.engine.eq.format
-                        hasAccess = np.hasAccess()
+                        hasAccess = if (BuildConfig.NOW_PLAYING) np.hasAccess() else true
                         links = SystemEqBridge.sessionCount
-                        val ext = np.poll()
+                        val ext = if (BuildConfig.NOW_PLAYING) np.poll() else null
                         val local = localState()
                         // La fuente externa manda si suena, o si no hay archivo local reproduciéndose.
                         useExternal = ext != null && (ext.playing || local?.playing != true)
