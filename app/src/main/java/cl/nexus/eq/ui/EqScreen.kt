@@ -1,0 +1,253 @@
+package cl.nexus.eq.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.util.UnstableApi
+import cl.nexus.eq.dsp.EqMath
+import cl.nexus.eq.presets.Preset
+import cl.nexus.eq.presets.Presets
+import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.roundToInt
+
+@Composable
+private fun Card(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier.fillMaxWidth().background(Nx.Surface, Nx.Shape).border(1.dp, Nx.Border, Nx.Shape).padding(12.dp),
+    ) {
+        Text(title, color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+private fun fmt(v: Double) = (if (v > 0) "+" else "") + "%.1f".format(v)
+
+@Composable
+fun CurveCard(vm: EqViewModel) {
+    Card("CURVA DE RESPUESTA") {
+        val freqs = remember { EqMath.logGrid(160, 20.0, 20000.0) }
+        val chain = vm.chain()
+        val resp = EqMath.responseDb(chain, EqMath.DEFAULT_FS, freqs)
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val range = 15.0
+            fun y(db: Double) = (size.height / 2 - (db.coerceIn(-range, range) / range) * (size.height / 2)).toFloat()
+            for (db in listOf(-12, -6, 0, 6, 12)) {
+                drawLine(if (db == 0) Nx.Muted else Nx.Border, Offset(0f, y(db.toDouble())), Offset(size.width, y(db.toDouble())), 1f)
+            }
+            val path = Path()
+            resp.forEachIndexed { i, db ->
+                val x = size.width * i / (resp.size - 1)
+                if (i == 0) path.moveTo(x, y(db)) else path.lineTo(x, y(db))
+            }
+            drawPath(path, Nx.Orange, style = Stroke(width = 3f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (l in listOf("20", "100", "1k", "10k", "20k")) Text(l, color = Nx.Muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+@Composable
+fun PresetCard(vm: EqViewModel) {
+    val custom = vm.customPresets
+    val categories = Presets.all.map { it.category }.distinct() + if (custom.isNotEmpty()) listOf("Mis presets") else emptyList()
+    var selected by remember { mutableStateOf(Presets.all.firstOrNull { it.id == vm.presetId }?.category ?: categories.first()) }
+    var saving by remember { mutableStateOf(false) }
+    Card("PRESETS · ${Presets.all.size} DE FÁBRICA") {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (c in categories) {
+                val on = c == selected
+                Text(
+                    c, color = if (on) Color.White else Nx.Muted, fontSize = 12.sp,
+                    modifier = Modifier
+                        .background(if (on) Nx.Orange else Nx.Bg, Nx.Shape)
+                        .border(1.dp, if (on) Nx.Orange else Nx.Border, Nx.Shape)
+                        .clickable { selected = c }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        val list: List<Preset> = if (selected == "Mis presets") custom else Presets.all.filter { it.category == selected }
+        for (p in list) {
+            val on = p.id == vm.presetId
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                    .background(if (on) Nx.Orange.copy(alpha = 0.15f) else Nx.Bg, Nx.Shape)
+                    .border(1.dp, if (on) Nx.Orange else Nx.Border, Nx.Shape)
+                    .clickable { vm.selectPreset(p) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, color = Nx.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(p.description, color = Nx.Muted, fontSize = 11.sp)
+                }
+                if (selected == "Mis presets") TextButton(onClick = { vm.deleteCustom(p.id) }) { Text("BORRAR", color = Nx.Red, fontSize = 11.sp) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = { saving = true }) { Text("GUARDAR CURVA ACTUAL COMO PRESET", color = Nx.Calypso, fontSize = 12.sp) }
+    }
+    if (saving) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { saving = false },
+            title = { Text("Nombre del preset") },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { if (vm.saveCurrentAsPreset(name)) { saving = false; selected = "Mis presets" } }) { Text("GUARDAR") } },
+            dismissButton = { TextButton(onClick = { saving = false }) { Text("CANCELAR") } },
+        )
+    }
+}
+
+@Composable
+fun AmpCard(vm: EqViewModel, peak: Float) {
+    Card("AMPLIFICADOR") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${fmt(vm.ampDb)} dB", color = Nx.Orange, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Ganancia total ${fmt(vm.totalDb())} dB", color = Nx.Text, fontSize = 12.sp)
+                Text("preamp ${fmt(vm.preampDb())} + amp ${fmt(vm.ampDb)}", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+        }
+        Slider(
+            value = vm.ampDb.toFloat(), onValueChange = { vm.setAmp(it.toDouble()) },
+            valueRange = 0f..MAX_AMP_DB.toFloat(), steps = 23,
+            colors = SliderDefaults.colors(thumbColor = Nx.Orange, activeTrackColor = Nx.Orange, inactiveTrackColor = Nx.Border),
+        )
+        val dbfs = if (peak > 1e-5f) 20 * log10(peak.toDouble()) else -90.0
+        val limiting = dbfs >= -1.15
+        val color = when {
+            limiting -> Nx.Red
+            dbfs >= -6 -> Nx.Yellow
+            else -> Nx.Calypso
+        }
+        Box(Modifier.fillMaxWidth().height(10.dp).background(Nx.Bg, Nx.Shape).border(1.dp, Nx.Border, Nx.Shape)) {
+            val frac = ((dbfs + 60) / 60).coerceIn(0.0, 1.0).toFloat()
+            Box(Modifier.fillMaxWidth(frac).height(10.dp).background(color, Nx.Shape))
+        }
+        Text(
+            "PICO ${"%.1f".format(dbfs)} dBFS" + if (limiting) " · LIMITADOR ACTUANDO" else "",
+            color = if (limiting) Nx.Red else Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Preamp automático", color = Nx.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Switch(checked = vm.autoPreamp, onCheckedChange = { vm.changeAutoPreamp(it) })
+        }
+        if (!vm.autoPreamp) {
+            Text("Preamp manual ${fmt(vm.manualPreampDb)} dB", color = Nx.Muted, fontSize = 11.sp)
+            Slider(value = vm.manualPreampDb.toFloat(), onValueChange = { vm.setManualPreamp(it.toDouble()) }, valueRange = -12f..12f)
+        }
+    }
+}
+
+/** Fader vertical ±12 dB con paso de 0.5 dB. */
+@Composable
+private fun VerticalFader(value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
+    Canvas(
+        modifier
+            .pointerInput(Unit) {
+                detectTapGestures { o -> onChange(fromY(o.y, size.height.toFloat())) }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ -> onChange(fromY(change.position.y, size.height.toFloat())) }
+            },
+    ) {
+        val cx = size.width / 2
+        drawLine(Nx.Border, Offset(cx, 0f), Offset(cx, size.height), 4f)
+        drawLine(Nx.Muted, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1f)
+        val ty = ((12 - value) / 24 * size.height).toFloat()
+        drawLine(if (abs(value) < 0.05) Nx.Calypso else Nx.Orange, Offset(cx, size.height / 2), Offset(cx, ty), 6f)
+        drawCircle(Nx.Text, 10f, Offset(cx, ty))
+    }
+}
+
+private fun fromY(y: Float, h: Float): Double {
+    val v = 12.0 - (y / h).coerceIn(0f, 1f) * 24.0
+    return (v * 2).roundToInt() / 2.0
+}
+
+@Composable
+fun BandsCard(vm: EqViewModel) {
+    Card("ECUALIZADOR · 10 BANDAS") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            EqMath.TEN_BANDS.forEachIndexed { i, f ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    Text(fmt(vm.bandGains[i]), color = Nx.Muted, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                    VerticalFader(vm.bandGains[i], { vm.setBand(i, it) }, Modifier.fillMaxWidth().height(150.dp))
+                    Text(if (f >= 1000) "${(f / 1000).toInt()}k" else "${f.toInt()}", color = Nx.Muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+        TextButton(onClick = { vm.resetBands() }) { Text("RESTABLECER BANDAS", color = Nx.Calypso, fontSize = 12.sp) }
+    }
+}
+
+@UnstableApi
+@Composable
+fun EqScreen(vm: EqViewModel, peak: Float, format: String, playing: Boolean, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit, onToggle: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Nx.Bg).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("NEXUS.EQ", color = Nx.Orange, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(8.dp))
+            Text("v2.1.0", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        }
+        Card("REPRODUCCIÓN") {
+            Text(vm.nowPlaying, color = Nx.Text, fontSize = 14.sp, maxLines = 1)
+            Text(format, color = Nx.Calypso, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onOpenAudio) { Text("ABRIR AUDIO", color = Nx.Orange, fontSize = 12.sp) }
+                TextButton(onClick = onToggle) { Text(if (playing) "PAUSA" else "PLAY", color = Nx.Orange, fontSize = 12.sp) }
+                TextButton(onClick = onOpenAutoEq) { Text("IMPORTAR AUTOEQ", color = Nx.Calypso, fontSize = 12.sp) }
+            }
+            vm.importMessage?.let { Text(it, color = Nx.Yellow, fontSize = 11.sp) }
+            Text("Spotify: Configuración › Calidad del audio › Ecualizador › NEXUS.EQ", color = Nx.Muted, fontSize = 10.sp)
+        }
+        CurveCard(vm)
+        PresetCard(vm)
+        AmpCard(vm, peak)
+        BandsCard(vm)
+    }
+}
