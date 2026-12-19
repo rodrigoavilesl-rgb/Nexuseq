@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.0 — 2026-12-19 (archivo vigente: `NexusEQ-v2.2.0-debug.apk`, versionCode 4)
+
+### Nuevo
+- **Tarjeta «Ahora suena»:** muestra la canción de Spotify/Deezer/Apple Music (título, artista, barra de avance con tiempo) y permite **anterior, play/pausa, siguiente y adelantar/retroceder** desde NEXUS.EQ. Funciona con cualquier app de música con sesión de medios; si hay un archivo local sonando, manda el local.
+- Requiere dar **Acceso a notificaciones** a NEXUS.EQ (botón en la tarjeta). Sin ese permiso Android no deja leer ni controlar la sesión de otra app.
+- **Archivos locales:** «Abrir audios» acepta varios y arma una lista (anterior/siguiente entre ellos); la barra de avance también controla el archivo.
+- **Indicador «ENLACE CON SPOTIFY»:** cuántas sesiones de audio tiene enganchadas el ecualizador (0 = en espera).
+
 ## v2.1.0 — 2026-12-19 (archivo vigente: `NexusEQ-v2.1.0-debug.apk`, versionCode 3)
 
 ### Corregido

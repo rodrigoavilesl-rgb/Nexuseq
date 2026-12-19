@@ -36,7 +36,6 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var autoPreamp by mutableStateOf(true); private set
     var manualPreampDb by mutableStateOf(0.0); private set
     var ampDb by mutableStateOf(0.0); private set
-    var nowPlaying by mutableStateOf("Sin archivo"); private set
     var importMessage by mutableStateOf<String?>(null); private set
     var customPresets by mutableStateOf(customStore.list()); private set
 
@@ -108,12 +107,13 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure { importMessage = it.message ?: "No se pudo leer el archivo" }
     }
 
-    fun playFile(uri: Uri) {
+    /** Reproduce una lista de archivos locales (anterior/siguiente funcionan dentro de la lista). */
+    fun playFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
         val pl = engine.player
-        pl.setMediaItem(MediaItem.fromUri(uri))
+        pl.setMediaItems(uris.map { MediaItem.fromUri(it) })
         pl.prepare()
         pl.play()
-        nowPlaying = uri.lastPathSegment?.substringAfterLast('/') ?: "archivo"
     }
 
     private fun resetBandsSilently() {

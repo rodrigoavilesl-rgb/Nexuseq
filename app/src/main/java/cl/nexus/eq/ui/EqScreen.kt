@@ -46,6 +46,9 @@ import androidx.media3.common.util.UnstableApi
 import cl.nexus.eq.dsp.EqMath
 import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.presets.Presets
+import cl.nexus.eq.nowplaying.Transport
+import cl.nexus.eq.nowplaying.TransportState
+import cl.nexus.eq.nowplaying.formatTime
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.roundToInt
@@ -225,26 +228,68 @@ fun BandsCard(vm: EqViewModel) {
     }
 }
 
+@Composable
+fun NowPlayingCard(state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int, onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit, format: String, importMessage: String?) {
+    Card("AHORA SUENA") {
+        if (state != null && transport != null) {
+            Text(state.source.uppercase(), color = Nx.Calypso, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            Text(state.title, color = Nx.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (state.artist.isNotBlank()) Text(state.artist, color = Nx.Muted, fontSize = 12.sp, maxLines = 1)
+            var drag by remember { mutableStateOf<Float?>(null) }
+            val dur = state.durationMs.coerceAtLeast(1L).toFloat()
+            Slider(
+                value = (drag ?: state.positionMs.toFloat()).coerceIn(0f, dur),
+                onValueChange = { drag = it },
+                onValueChangeFinished = { drag?.let { transport.onSeek(it.toLong()) }; drag = null },
+                valueRange = 0f..dur,
+                enabled = state.durationMs > 0,
+                colors = SliderDefaults.colors(thumbColor = Nx.Orange, activeTrackColor = Nx.Orange, inactiveTrackColor = Nx.Border),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime((drag ?: state.positionMs.toFloat()).toLong()), color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = transport.onPrev) { Text("◀◀ ANTERIOR", color = Nx.Orange, fontSize = 12.sp) }
+                TextButton(onClick = transport.onPlayPause) { Text(if (state.playing) "PAUSA" else "PLAY", color = Nx.Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = transport.onNext) { Text("SIGUIENTE ▶▶", color = Nx.Orange, fontSize = 12.sp) }
+            }
+            Text(format, color = Nx.Calypso, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+        } else {
+            Text("Nada reproduciéndose", color = Nx.Muted, fontSize = 13.sp)
+        }
+        if (!hasAccess) {
+            TextButton(onClick = onOpenAccess) { Text("DAR ACCESO PARA VER Y CONTROLAR SPOTIFY", color = Nx.Yellow, fontSize = 12.sp) }
+            Text("Se abre «Acceso a notificaciones»: activa NEXUS.EQ.", color = Nx.Muted, fontSize = 10.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onOpenAudio) { Text("ABRIR AUDIOS", color = Nx.Orange, fontSize = 12.sp) }
+            TextButton(onClick = onOpenAutoEq) { Text("IMPORTAR AUTOEQ", color = Nx.Calypso, fontSize = 12.sp) }
+        }
+        importMessage?.let { Text(it, color = Nx.Yellow, fontSize = 11.sp) }
+        val linkColor = if (links > 0) Nx.Calypso else Nx.Muted
+        Text(
+            "ENLACE CON SPOTIFY: " + if (links > 0) "$links sesión(es) enganchada(s)" else "en espera (reproduce algo en Spotify)",
+            color = linkColor, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+        )
+        Text("Spotify › Configuración › Calidad del audio › Ecualizador › NEXUS.EQ", color = Nx.Muted, fontSize = 10.sp)
+    }
+}
+
 @UnstableApi
 @Composable
-fun EqScreen(vm: EqViewModel, peak: Float, format: String, playing: Boolean, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit, onToggle: () -> Unit) {
+fun EqScreen(
+    vm: EqViewModel, peak: Float, format: String,
+    state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int,
+    onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().background(Nx.Bg).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("NEXUS.EQ", color = Nx.Orange, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.width(8.dp))
-            Text("v2.1.0", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Text("v2.2.0", color = Nx.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
-        Card("REPRODUCCIÓN") {
-            Text(vm.nowPlaying, color = Nx.Text, fontSize = 14.sp, maxLines = 1)
-            Text(format, color = Nx.Calypso, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onOpenAudio) { Text("ABRIR AUDIO", color = Nx.Orange, fontSize = 12.sp) }
-                TextButton(onClick = onToggle) { Text(if (playing) "PAUSA" else "PLAY", color = Nx.Orange, fontSize = 12.sp) }
-                TextButton(onClick = onOpenAutoEq) { Text("IMPORTAR AUTOEQ", color = Nx.Calypso, fontSize = 12.sp) }
-            }
-            vm.importMessage?.let { Text(it, color = Nx.Yellow, fontSize = 11.sp) }
-            Text("Spotify: Configuración › Calidad del audio › Ecualizador › NEXUS.EQ", color = Nx.Muted, fontSize = 10.sp)
-        }
+        NowPlayingCard(state, transport, hasAccess, links, onOpenAccess, onOpenAudio, onOpenAutoEq, format, vm.importMessage)
         CurveCard(vm)
         PresetCard(vm)
         AmpCard(vm, peak)

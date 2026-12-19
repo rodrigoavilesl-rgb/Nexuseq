@@ -20,4 +20,11 @@ class SystemEqBridgeTest {
         SystemEqBridge.update(emptyList(), 0.0, 0.0)
         assertEquals(1, calls)
     }
+
+    @Test fun sessionCount_isPublished() {
+        SystemEqBridge.publishSessionCount(2)
+        assertEquals(2, SystemEqBridge.sessionCount)
+        SystemEqBridge.publishSessionCount(0)
+        assertEquals(0, SystemEqBridge.sessionCount)
+    }
 }

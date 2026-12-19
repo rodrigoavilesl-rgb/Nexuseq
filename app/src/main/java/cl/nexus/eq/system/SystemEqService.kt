@@ -48,10 +48,12 @@ class SystemEqService : Service() {
         }.getOrNull() ?: return
         sessions[session] = dp
         if (!apply(dp)) discard(session)
+        SystemEqBridge.publishSessionCount(sessions.size)
     }
 
     private fun detach(session: Int) {
         sessions.remove(session)?.release()
+        SystemEqBridge.publishSessionCount(sessions.size)
     }
 
     private fun discard(session: Int) = detach(session)
@@ -99,6 +101,7 @@ class SystemEqService : Service() {
         SystemEqBridge.removeListener(listener)
         sessions.values.forEach { runCatching { it.release() } }
         sessions.clear()
+        SystemEqBridge.publishSessionCount(0)
         super.onDestroy()
     }
 

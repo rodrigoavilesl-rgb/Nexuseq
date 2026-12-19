@@ -11,6 +11,15 @@ object SystemEqBridge {
     var snapshot: Snapshot = Snapshot(emptyList(), 0.0, 0.0)
         private set
 
+    /** Sesiones de audio enganchadas ahora mismo (las publica [SystemEqService]). */
+    @Volatile
+    var sessionCount: Int = 0
+        private set
+
+    fun publishSessionCount(n: Int) {
+        sessionCount = n
+    }
+
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun update(filters: List<FilterSpec>, preampDb: Double, ampDb: Double) {

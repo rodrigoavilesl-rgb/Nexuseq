@@ -1,4 +1,4 @@
-# NEXUS.EQ v2.1.0 — Ecualizador y amplificador para Android
+# NEXUS.EQ v2.2.0 — Ecualizador y amplificador para Android
 
 App nativa en Kotlin y Jetpack Compose. Dos rutas de audio:
 
@@ -27,6 +27,7 @@ Requisito en el teléfono: Android 9 (API 28) o superior.
 2. Reproduce algo en Spotify.
 3. En Spotify: **Configuración › Calidad del audio › Ecualizador** y elige NEXUS.EQ.
 4. Elige un preset y mueve el amplificador. Los cambios se aplican en vivo.
+5. Para ver la canción y controlarla desde NEXUS.EQ: toca «Dar acceso…» y activa **Acceso a notificaciones** para NEXUS.EQ.
 
 ## Notas de campo
 - En Samsung desactiva Dolby Atmos y Adapt Sound para no apilar ecualizadores.
@@ -40,6 +41,7 @@ app/src/main/java/cl/nexus/eq/
   autoeq/    AutoEqParser
   presets/   Presets (30), CustomPresetStore
   player/    PlayerEngine (ExoPlayer + salida float)
+  nowplaying/ NowPlayingController, NexusNotificationListener, lógica de transporte
   system/    BandMapper, SystemEqBridge, SystemEqService, SessionReceiver
   ui/        EqViewModel, EqState, EqScreen, Theme
 docs/superpowers/  diseño y plan de esta versión
