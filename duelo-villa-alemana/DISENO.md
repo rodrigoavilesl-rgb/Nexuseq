@@ -2,7 +2,7 @@
 
 **Objetivo:** revivir el duelo rápido estilo K-Style (muros, espada, pistolas, cancelaciones) en una arena inspirada en Villa Alemana, contra bots.
 
-**No objetivos v1:** multijugador, control táctil, réplica exacta de la ciudad, material de MAIET.
+**No objetivos v1:** multijugador, control táctil (agregado en v1.1), réplica exacta de la ciudad, material de MAIET.
 
 **Enfoques evaluados**
 1. Un HTML con Three.js contra bots (**elegido**): sin servidor, permite afinar primero el movimiento.

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duelo Villa Alemana</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Duelo Villa Alemana</title>
+<meta name="claude:search" content="Juego de acción 3D en tercera persona contra bots, con katana, pistolas y escopeta. Se corre por muros, se hacen dashes y combos como butterfly y slash shot, al estilo de GunZ. Arena al atardecer inspirada en Villa Alemana, Chile. Se juega con teclado y mouse o con controles táctiles.">
 <style>
 /*FONTS*/
 :root{--ink:#14181b;--pa:#f5ead6;--ro:#c8452f;--am:#efb443;--az:#6bb8e0;--ve:#7fce7a}
@@ -31,6 +32,23 @@ button{font:inherit;color:var(--pa);background:#2a3135;border:0;border-radius:3p
 label{display:flex;align-items:center;gap:10px;margin-top:8px}label span{width:100px;color:#b9ad99}input[type=range]{flex:1;accent-color:var(--am)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--am)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:17px;margin-top:10px}dt{color:var(--am)}summary{cursor:pointer;margin-top:16px}#pmsg{min-height:1.4em;color:var(--am)}
 #load,#nogl{position:fixed;inset:0;display:grid;place-items:center;background:var(--ink);font-size:26px;padding:24px;text-align:center}
+body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+#touch{position:fixed;inset:0;touch-action:none;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}body:not(.touch) #touch,body:not(.touch) .t-only,.touch .pc-only{display:none!important}
+#touch [data-b]{position:absolute;display:grid;place-items:center;border-radius:50%;background:#0b0e1080;border:2px solid #f5ead690;font-size:15px;text-shadow:0 1px 2px #000}#touch [data-b].down{background:#f5ead6c0;color:var(--ink);text-shadow:none}
+#touch [data-b=atk]{width:92px;height:92px;right:calc(18px + var(--r));bottom:calc(66px + var(--b));background:#c8452fa0;font-size:18px}
+#touch [data-b=jump]{width:74px;height:74px;right:calc(116px + var(--r));bottom:calc(16px + var(--b))}
+#touch [data-b=dash]{width:70px;height:70px;right:calc(122px + var(--r));bottom:calc(100px + var(--b))}
+#touch [data-b=block]{width:70px;height:70px;right:calc(22px + var(--r));bottom:calc(170px + var(--b))}
+#touch [data-b=alt]{width:62px;height:62px;right:calc(102px + var(--r));bottom:calc(182px + var(--b));font-size:14px}
+#touch .tarm,#touch .top{border-radius:3px;border-width:1px;height:44px;padding:0 12px}#tarms{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));display:flex;gap:6px}#touch .tarm{position:static}#touch .tarm.on{background:var(--pa);color:var(--ink);text-shadow:none}
+#touch .top{top:calc(8px + var(--t))}#touch [data-b=pause]{right:calc(12px + var(--r))}#touch [data-b=board]{right:calc(90px + var(--r))}
+#stick{position:absolute;left:calc(100px + var(--l));top:calc(100% - 100px - var(--b));width:116px;height:116px;margin:-58px;border-radius:50%;border:2px solid #f5ead660;background:#0b0e1050;opacity:.6;pointer-events:none}#stick.live{opacity:1}#stick i{position:absolute;inset:32px;border-radius:50%;background:#f5ead6b0}
+.touch #vit{left:calc(12px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;width:190px}.touch .bar{height:20px;margin-top:3px;font-size:15px}.touch .bar b,.touch .bar span{line-height:20px;font-size:15px}.touch #ap{height:16px}.touch #ap b,.touch #ap span{line-height:16px;font-size:13px}.touch #dash{height:4px}
+.touch #arms{display:none}.touch #gun{right:0;left:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));text-align:center}.touch #ammo b{font-size:34px}.touch #ammo small{font-size:14px}
+.touch #score{top:calc(6px + env(safe-area-inset-top,0px))}.touch #score div{min-width:84px;padding:2px 8px;font-size:15px}.touch #score b{font-size:26px}.touch #feed{top:62px;right:calc(12px + env(safe-area-inset-right,0px));font-size:14px}.touch #train{top:70px}.touch #say{font-size:38px;top:22%}
+.touch #goals{left:calc(12px + env(safe-area-inset-left,0px));top:74px;padding:6px 10px;font-size:13px;line-height:1.25}.touch table{font-size:16px}.touch td,.touch th{padding:2px 10px}
+.touch .panel{touch-action:pan-y;padding:18px calc(22px + env(safe-area-inset-right,0px)) 18px calc(22px + env(safe-area-inset-left,0px))}.touch .panel button{min-height:44px}.touch h1{font-size:clamp(40px,13vh,64px)}.touch h2{font-size:36px;margin-bottom:8px}
+@media(orientation:portrait){.touch #menu{background:#14181be0}#tarms{bottom:calc(262px + var(--b));left:auto;right:calc(14px + var(--r));transform:none}.touch #gun{left:auto;right:16px;text-align:right;bottom:calc(312px + env(safe-area-inset-bottom,0px))}.touch #score{top:calc(60px + env(safe-area-inset-top,0px))}.touch #feed{top:124px}.touch #goals{top:124px}.touch #train{top:200px}}
 @media(prefers-reduced-motion:reduce){#say.on{animation:fade 1.3s}}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -42,13 +60,20 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:17px;margi
  <div id="gun"><div id="ammo"><b></b><small></small></div><div id="arms"><span>1 Katana</span><span>2 Pistolas</span><span>3 Escopeta</span></div></div>
  <div id="dead">Vuelves en <b></b> s</div><div id="board" hidden></div>
 </div>
+<div id="touch" hidden>
+ <div id="stick"><i></i></div>
+ <div data-b="atk">Atacar</div><div data-b="jump">Saltar</div><div data-b="dash">Dash</div><div data-b="block" id="tblock">Bloquear</div><div data-b="alt" id="talt">Elevar</div>
+ <div id="tarms"><div class="tarm" data-look="0" data-b="0">Katana</div><div class="tarm" data-look="0" data-b="1">Pistolas</div><div class="tarm" data-look="0" data-b="2">Escopeta</div></div>
+ <div class="top" data-look="0" data-b="board">Tabla</div><div class="top" data-look="0" data-b="pause">Pausa</div>
+</div>
 <div class="panel" id="menu" hidden><div class="in">
  <h1>Duelo<br><em>Villa Alemana</em></h1><p>Katana, pistolas y muros. El primero en llegar a 15 bajas gana.</p>
  <fieldset id="lv"><legend>Dificultad</legend><button value="facil">Fácil</button><button value="normal">Normal</button><button value="dificil">Difícil</button></fieldset>
  <fieldset id="nb"><legend>Rivales</legend><button value="1">1</button><button value="2">2</button><button value="4">4</button><button value="6">6</button></fieldset>
  <div class="go"><button class="big" id="play">Jugar</button><button id="train-btn">Práctica libre</button></div>
- <label><span>Sensibilidad</span><input type="range" min=".3" max="2.5" step=".05" data-cfg="sens"></label><label><span>Volumen</span><input type="range" min="0" max="1" step=".05" data-cfg="vol"></label><label><span>Sombras</span><input type="checkbox" data-cfg="sombras"></label>
- <details><summary>Controles</summary><dl><dt>WASD</dt><dd>Moverse</dd><dt>Doble toque o Shift</dt><dd>Dash. Con arma de fuego en el suelo, voltereta</dd><dt>Espacio</dt><dd>Saltar. Mantén la dirección contra un muro para correr por él o treparlo</dd><dt>Clic izquierdo</dt><dd>Cortar o disparar</dd><dt>Clic derecho</dt><dd>Bloquear con katana, acercar con pistolas y escopeta</dd><dt>E</dt><dd>Elevación, rompe bloqueos</dd><dt>1, 2, 3, Q, rueda</dt><dd>Cambiar arma</dd><dt>R</dt><dd>Recargar</dd><dt>Tab</dt><dd>Tabla</dd><dt>Esc</dt><dd>Pausa</dd></dl></details>
+ <label><span>Sensibilidad</span><input type="range" min=".3" max="2.5" step=".05" data-cfg="sens"></label><label><span>Volumen</span><input type="range" min="0" max="1" step=".05" data-cfg="vol"></label><label><span>Sombras</span><input type="checkbox" data-cfg="sombras"></label><label class="t-only"><span>Ayuda al apuntar</span><input type="checkbox" data-cfg="ayuda"></label>
+ <p class="t-only">Se juega mejor con el teléfono en horizontal.</p>
+ <details><summary>Controles</summary><dl class="t-only"><dt>Lado izquierdo</dt><dd>Joystick para moverte</dd><dt>Lado derecho</dt><dd>Arrastra para mirar, también sobre los botones</dd><dt>Atacar</dt><dd>Corta o dispara; mantén para seguir disparando</dd><dt>Dash</dt><dd>Hacia donde apunta el joystick</dd><dt>Saltar</dt><dd>Empuja el joystick contra un muro para correr por él o treparlo</dd><dt>Bloquear</dt><dd>Mantén presionado; con arma de fuego acerca la mira</dd><dt>Elevar</dt><dd>Rompe bloqueos; con arma de fuego recarga</dd></dl><dl class="pc-only"><dt>WASD</dt><dd>Moverse</dd><dt>Doble toque o Shift</dt><dd>Dash. Con arma de fuego en el suelo, voltereta</dd><dt>Espacio</dt><dd>Saltar. Mantén la dirección contra un muro para correr por él o treparlo</dd><dt>Clic izquierdo</dt><dd>Cortar o disparar</dd><dt>Clic derecho</dt><dd>Bloquear con katana, acercar con pistolas y escopeta</dd><dt>E</dt><dd>Elevación, rompe bloqueos</dd><dt>1, 2, 3, Q, rueda</dt><dd>Cambiar arma</dd><dt>R</dt><dd>Recargar</dd><dt>Tab</dt><dd>Tabla</dd><dt>Esc</dt><dd>Pausa</dd></dl></details>
 </div></div>
 <div class="panel" id="pause" hidden><div class="in"><h2>Pausa</h2><label><span>Sensibilidad</span><input type="range" min=".3" max="2.5" step=".05" data-cfg="sens"></label><label><span>Volumen</span><input type="range" min="0" max="1" step=".05" data-cfg="vol"></label><div class="go"><button class="big" id="resume">Seguir</button><button id="quit">Salir al menú</button></div><p id="pmsg" role="status"></p></div></div>
 <div class="panel" id="end" hidden><div class="in"><h2></h2><div id="endt"></div><div class="go"><button class="big" id="again">Revancha</button><button id="quit2">Menú</button></div></div></div>

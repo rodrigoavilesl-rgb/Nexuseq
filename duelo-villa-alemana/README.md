@@ -1,6 +1,8 @@
-# Duelo Villa Alemana v1.0
+# Duelo Villa Alemana v1.1
 
-Juego de acción en tercera persona contra bots, con movimiento de estilo K-Style. Archivo vigente: `duelo-villa-alemana.html`. Se abre con doble clic en Chrome o Edge de PC y funciona sin internet.
+Juego de acción en tercera persona contra bots, con movimiento de estilo K-Style. Archivo vigente: `duelo-villa-alemana.html`. Funciona sin internet, en PC (Chrome o Edge) y en celular.
+
+**v1.1:** controles táctiles, ayuda de puntería táctil, HUD para pantallas chicas y resolución adaptable en celular. Las reglas del combate no cambian.
 
 ## Controles
 | Tecla | Acción |
@@ -15,10 +17,13 @@ Juego de acción en tercera persona contra bots, con movimiento de estilo K-Styl
 
 **Butterfly:** salto, dash, corte, bloqueo. **Slash shot:** salto, dash, corte, escopeta y disparo.
 
+## Controles táctiles
+Joystick a la izquierda. A la derecha se arrastra para mirar, incluso sobre los botones Atacar, Saltar, Dash, Bloquear (Mira) y Elevar (Recargar). El código está en `src/touch.js`.
+
 ## Desarrollo
 1. `npm install`
 2. `npm test`: reglas, mapa y partidas completas entre bots.
 3. `npm run build`: genera el HTML.
-4. `node test/navegador.mjs controles`, `combate` y `vistas`: prueba en navegador (requiere Playwright).
+4. `node test/navegador.mjs controles`, `combate`, `vistas` y `tactil`: prueba en navegador (requiere Playwright).
 
 Los valores de movimiento están en `K`, en `src/actor.js`; la dificultad, en `LEVELS`, en `src/bots.js`; la arena, en `src/map.js`.
