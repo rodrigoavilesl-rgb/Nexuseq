@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duelo Villa Alemana</title>
+<style>
+/*FONTS*/
+:root{--ink:#14181b;--pa:#f5ead6;--ro:#c8452f;--am:#efb443;--az:#6bb8e0;--ve:#7fce7a}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:var(--ink);color:var(--pa);font:600 18px/1.35 "Barlow Condensed",sans-serif;overflow:hidden;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud,#hud>*{position:fixed;pointer-events:none}#hud{inset:0;text-shadow:0 1px 3px #000a}
+#cross{left:50%;top:50%;width:26px;height:26px;margin:-13px;background:linear-gradient(currentColor,currentColor) 50% 0/2px 8px,linear-gradient(currentColor,currentColor) 50% 100%/2px 8px,linear-gradient(currentColor,currentColor) 0 50%/8px 2px,linear-gradient(currentColor,currentColor) 100% 50%/8px 2px;background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000)}
+#cross.foe{color:#ff6a50}#tag{left:0;right:0;top:calc(50% + 22px);text-align:center;color:#ffb09f}
+#hit{left:50%;top:50%;width:40px;height:40px;margin:-20px;opacity:0;background:linear-gradient(45deg,#0000 48%,#fff 48% 52%,#0000 52%),linear-gradient(-45deg,#0000 48%,#fff 48% 52%,#0000 52%);mask:radial-gradient(#0000 9px,#000 10px)}#hit.on{animation:fade .22s}
+#hurt{inset:0;opacity:0;box-shadow:inset 0 0 130px 20px #a3160c}#hurt.on{animation:fade .5s}
+#from{left:50%;top:50%;width:0;height:0;opacity:0}#from:before{content:"";position:absolute;left:-34px;top:-150px;width:68px;height:12px;background:var(--ro);clip-path:polygon(50% 0,100% 100%,0 100%)}#from.on{animation:fade 1s}
+@keyframes fade{0%{opacity:1}to{opacity:0}}
+#vit{left:28px;bottom:26px;width:290px}.bar{position:relative;height:26px;background:#0b0e10b0;margin-top:6px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--ro);transition:width .12s}.bar b{position:absolute;right:8px;line-height:26px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.bar span{position:absolute;left:8px;line-height:26px}#ap{height:20px}#ap i{background:#2f7ba3}#ap b,#ap span{line-height:20px;font-size:16px}#dash{height:5px}#dash i{background:var(--am)}
+#gun{right:28px;bottom:26px;text-align:right}#ammo b{display:block;font-size:64px;line-height:.9;font-weight:800;font-variant-numeric:tabular-nums}#arms{display:flex;gap:6px;margin-top:8px}#arms span{background:#0b0e10b0;padding:4px 10px;opacity:.65}#arms .on{background:var(--pa);color:var(--ink);opacity:1;text-shadow:none}
+#score{top:18px;left:0;right:0;display:flex;justify-content:center;gap:8px;text-align:center}#score div{min-width:130px;background:#0b0e10b0;padding:4px 14px 6px}#score b{display:block;font-size:38px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}#me{border-bottom:3px solid var(--am)}#them{border-bottom:3px solid var(--ro)}#score p{align-self:center;font-size:16px}
+#feed{top:20px;right:24px;text-align:right}#feed div{background:#0b0e1090;padding:2px 10px;margin-bottom:4px}#feed .me{background:#6a2016d0}#feed i{color:var(--am);font-style:normal;padding:0 5px}
+#say{left:0;right:0;top:25%;text-align:center;font-size:54px;font-weight:800;line-height:1;opacity:0}#say small{display:block;font-size:22px;color:var(--am);margin-top:4px}#say.on{animation:say 1.3s}@keyframes say{0%{opacity:0;transform:scale(1.25)}10%,70%{opacity:1;transform:none}to{opacity:0}}
+#dead{left:0;right:0;top:60%;text-align:center;font-size:24px}#train{left:0;right:0;top:112px;text-align:center}#train span{background:var(--am);color:var(--ink);padding:3px 14px;text-shadow:none}
+#goals{left:28px;top:24px;background:#0b0e10b8;padding:12px 16px;max-width:330px}#goals p:before{content:"\25CB  "}#goals .ok{color:var(--ve)}#goals .ok:before{content:"\25CF  "}
+#board{left:50%;top:50%;transform:translate(-50%,-50%);background:#0b0e10e8;padding:18px 24px}
+table{border-collapse:collapse;font-size:20px}td,th{padding:4px 18px;text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}th{color:#b9ad99;font-size:16px}.me td{color:var(--am)}
+.panel{position:fixed;inset:0;overflow:auto;display:flex;padding:clamp(20px,5vh,56px) clamp(20px,5vw,72px)}
+#menu{background:linear-gradient(90deg,#14181bf5 0,#14181be0 430px,#14181b00 760px)}#pause,#end{background:#14181bd9;align-items:center;justify-content:center}
+.in{width:100%;max-width:440px;margin:auto 0}#end .in,#pause .in{margin:auto}h1{font-size:clamp(54px,9vh,88px);line-height:.84;font-weight:800;text-transform:uppercase}h1 em{font-style:normal;color:var(--am)}h2{font-size:52px;font-weight:800;line-height:1;margin-bottom:16px}
+.in>p{margin:14px 0;color:#d6cab6}fieldset{border:0;padding:0;margin:14px 0 0;display:flex;align-items:center;gap:6px}legend{float:left;width:100px;color:#b9ad99}
+button{font:inherit;color:var(--pa);background:#2a3135;border:0;border-radius:3px;padding:8px 14px;cursor:pointer}button:hover{background:#3a4449}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--az);outline-offset:2px}button[aria-pressed=true]{background:var(--pa);color:var(--ink)}
+.go{display:flex;gap:10px;margin:22px 0 18px}.big{background:var(--ro);font-size:26px;font-weight:800;padding:12px 28px}.big:hover{background:#df553d}
+label{display:flex;align-items:center;gap:10px;margin-top:8px}label span{width:100px;color:#b9ad99}input[type=range]{flex:1;accent-color:var(--am)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--am)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:17px;margin-top:10px}dt{color:var(--am)}summary{cursor:pointer;margin-top:16px}#pmsg{min-height:1.4em;color:var(--am)}
+#load,#nogl{position:fixed;inset:0;display:grid;place-items:center;background:var(--ink);font-size:26px;padding:24px;text-align:center}
+@media(prefers-reduced-motion:reduce){#say.on{animation:fade 1.3s}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+ <div id="hurt"></div><div id="from"></div><div id="cross"></div><div id="tag"></div><div id="hit"></div><div id="say"></div>
+ <div id="score"><div id="me"><b>0</b><small>Tú</small></div><p>a 15</p><div id="them"><b>0</b><small></small></div></div>
+ <div id="train"><span>Tren en la vía</span></div><div id="feed"></div><div id="goals" hidden></div>
+ <div id="vit"><div class="bar" id="hp"><i></i><span>Vida</span><b></b></div><div class="bar" id="ap"><i></i><span>Armadura</span><b></b></div><div class="bar" id="dash"><i></i></div></div>
+ <div id="gun"><div id="ammo"><b></b><small></small></div><div id="arms"><span>1 Katana</span><span>2 Pistolas</span><span>3 Escopeta</span></div></div>
+ <div id="dead">Vuelves en <b></b> s</div><div id="board" hidden></div>
+</div>
+<div class="panel" id="menu" hidden><div class="in">
+ <h1>Duelo<br><em>Villa Alemana</em></h1><p>Katana, pistolas y muros. El primero en llegar a 15 bajas gana.</p>
+ <fieldset id="lv"><legend>Dificultad</legend><button value="facil">Fácil</button><button value="normal">Normal</button><button value="dificil">Difícil</button></fieldset>
+ <fieldset id="nb"><legend>Rivales</legend><button value="1">1</button><button value="2">2</button><button value="4">4</button><button value="6">6</button></fieldset>
+ <div class="go"><button class="big" id="play">Jugar</button><button id="train-btn">Práctica libre</button></div>
+ <label><span>Sensibilidad</span><input type="range" min=".3" max="2.5" step=".05" data-cfg="sens"></label><label><span>Volumen</span><input type="range" min="0" max="1" step=".05" data-cfg="vol"></label><label><span>Sombras</span><input type="checkbox" data-cfg="sombras"></label>
+ <details><summary>Controles</summary><dl><dt>WASD</dt><dd>Moverse</dd><dt>Doble toque o Shift</dt><dd>Dash. Con arma de fuego en el suelo, voltereta</dd><dt>Espacio</dt><dd>Saltar. Mantén la dirección contra un muro para correr por él o treparlo</dd><dt>Clic izquierdo</dt><dd>Cortar o disparar</dd><dt>Clic derecho</dt><dd>Bloquear con katana, acercar con pistolas y escopeta</dd><dt>E</dt><dd>Elevación, rompe bloqueos</dd><dt>1, 2, 3, Q, rueda</dt><dd>Cambiar arma</dd><dt>R</dt><dd>Recargar</dd><dt>Tab</dt><dd>Tabla</dd><dt>Esc</dt><dd>Pausa</dd></dl></details>
+</div></div>
+<div class="panel" id="pause" hidden><div class="in"><h2>Pausa</h2><label><span>Sensibilidad</span><input type="range" min=".3" max="2.5" step=".05" data-cfg="sens"></label><label><span>Volumen</span><input type="range" min="0" max="1" step=".05" data-cfg="vol"></label><div class="go"><button class="big" id="resume">Seguir</button><button id="quit">Salir al menú</button></div><p id="pmsg" role="status"></p></div></div>
+<div class="panel" id="end" hidden><div class="in"><h2></h2><div id="endt"></div><div class="go"><button class="big" id="again">Revancha</button><button id="quit2">Menú</button></div></div></div>
+<div id="load">Cargando Villa Alemana</div><div id="nogl" hidden>Tu navegador no tiene WebGL activo. Activa la aceleración por hardware o prueba con Chrome o Edge.</div>
+<script type="module">/*JS*/</script></body></html>
