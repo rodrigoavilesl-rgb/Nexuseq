@@ -131,13 +131,13 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     var check by mutableStateOf(CheckUi()); private set
 
-    /** Alterna normal y «radio» sobre lo que esté sonando y mide si la salida cambió. */
+    /** Alterna normal y «radio» sobre lo que esté sonando. */
     fun runCheck() {
         if (check.running) return
         check = CheckUi(running = true)
         viewModelScope.launch {
-            val r = EngineCheck.run { thin -> check = CheckUi(running = true, radio = thin) }
-            check = CheckUi(result = r)
+            EngineCheck.run { thin -> check = CheckUi(running = true, radio = thin) }
+            check = CheckUi(done = true)
         }
     }
 
@@ -190,7 +190,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     companion object { const val TAKES = 3; const val STEP_MS = 1100L }
 }
 
-data class CheckUi(val running: Boolean = false, val radio: Boolean = false, val result: EngineCheck.Result? = null)
+data class CheckUi(val running: Boolean = false, val radio: Boolean = false, val done: Boolean = false)
 
 /** Estado de la calibración en pantalla. */
 data class CalibUi(val takes: List<Take> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val message: String? = null)

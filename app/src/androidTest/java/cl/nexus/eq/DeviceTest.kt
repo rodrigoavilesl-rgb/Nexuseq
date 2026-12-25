@@ -144,12 +144,10 @@ class DeviceTest {
             Thread.sleep(2600); shot("2-puente-encendiendo")
             waitFor("no terminó de encender") { SoundRepo.powered && !SystemEqBridge.sound.bypass }
             Thread.sleep(2500); shot("2-puente-encendida")
-            // Lo decisivo: ¿cambia el sonido que SALE, medido después de los efectos?
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].runCheck() }
-            var res: cl.nexus.eq.system.EngineCheck.Result? = null
-            waitFor("la prueba del motor no terminó", 40000) { sc.onActivity { res = ViewModelProvider(it)[EqViewModel::class.java].check.result }; res != null }
-            File(ctx.getExternalFilesDir(null), "shots/motor.txt").apply { parentFile!!.mkdirs() }.writeText(res.toString())
-            assertEquals("salida real: $res", cl.nexus.eq.system.EngineCheck.Verdict.WORKS, res!!.verdict)
+            var done = false
+            waitFor("la prueba de oído no terminó", 40000) { sc.onActivity { done = ViewModelProvider(it)[EqViewModel::class.java].check.done }; done }
+            assertEquals(1, SystemEqBridge.sessionCount); assertTrue(SystemEqBridge.sound.filters.any { it.gainDb != 0.0 })
             val seen = ArrayList<FloatArray>()
             waitFor("el espectro no llega") { seen.add(sc.a!!.tap.levels); sc.a!!.tap.live && seen.size > 25 }
             val moving = (0 until 24).count { b -> seen.maxOf { it[b] } - seen.minOf { it[b] } > 0.05f }

@@ -8,7 +8,7 @@
 - Incluye lo de v3.1.1, que no se distribuyó.
 
 ## v3.1.1 — 2026-12-25 (versionCode 11)
-- **Prueba del ecualizador** en Nave: alterna tu sonido con uno de radio y mide la salida final (sesión 0). «Enlazado» solo indicaba que Android aceptó el efecto.
+- **Prueba de oído:** alterna tu sonido con uno de radio. Se descartó medir la salida con `Visualizer(0)`: dejaba sin respuesta al emulador.
 - **Fuerza del preset** 50–200 %.
 - El aviso «Es nuevo» desaparece al primer cambio y ya no nombra un preset equivocado.
 

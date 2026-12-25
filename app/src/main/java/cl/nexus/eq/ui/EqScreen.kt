@@ -88,7 +88,6 @@ import cl.nexus.eq.nowplaying.formatTime
 import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.presets.Presets
 import cl.nexus.eq.system.Dynamics
-import cl.nexus.eq.system.EngineCheck
 import cl.nexus.eq.system.RouteKind
 import cl.nexus.eq.system.SoundRepo
 import cl.nexus.eq.system.SpeakerBook
@@ -300,7 +299,7 @@ private fun TallerTab(vm: EqViewModel, out: Outside, act: Actions, go: (Tab) -> 
                 Column(Modifier.weight(1f)) { Gothic(t.label, 25); Say(d, Nx.Ash, 15) }
             }
         }
-        if (out.links > 0) CheckPlate(vm, out, act)
+        if (out.links > 0) CheckPlate(vm)
         if (!out.hasNotifAccess) TrackPlate(out, act)
         Plate("Tus archivos", note = "FLAC, WAV o MP3 pasan por el DAC Hi-Res de la Forja.") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,23 +316,13 @@ private fun TallerTab(vm: EqViewModel, out: Outside, act: Actions, go: (Tab) -> 
 
 @UnstableApi
 @Composable
-private fun CheckPlate(vm: EqViewModel, out: Outside, act: Actions) {
+private fun CheckPlate(vm: EqViewModel) {
     val c = vm.check
-    Plate("¿No notas cambios?", note = "Con música sonando, alterna tres veces entre tu sonido y uno de radio a pilas, y mide la salida del teléfono.") {
-        if (c.running) Say(if (c.radio) "Ahora: RADIO A PILAS" else "Ahora: TU SONIDO", if (c.radio) Nx.Candle else Nx.GlassGreen, 20, bold = true, modifier = Modifier.padding(vertical = 12.dp))
+    Plate("¿No notas cambios?", note = "Con música sonando, alterna tres veces entre tu sonido y uno de radio a pilas.") {
+        if (c.running) Say(if (c.radio) "Ahora: radio a pilas" else "Ahora: tu sonido", if (c.radio) Nx.Candle else Nx.GlassGreen, 20, bold = true, modifier = Modifier.padding(vertical = 12.dp))
         else {
-            c.result?.let {
-                val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}"
-                Say(
-                    when (it.verdict) {
-                        EngineCheck.Verdict.WORKS -> "Funciona: los graves bajaron ${it.dropDb.roundToInt()} dB en modo radio. Si tus presets te parecen suaves, sube la Fuerza en el Puente."
-                        EngineCheck.Verdict.IGNORED -> "El teléfono acepta el ecualizador, pero no lo aplica al sonido. Envía una captura de esto."
-                        EngineCheck.Verdict.UNKNOWN -> "No pude medir. Repite con una canción con bajo y buen volumen. Si oíste el cambio a radio, funciona."
-                    }, if (it.verdict == EngineCheck.Verdict.WORKS) Nx.GlassGreen else Nx.Candle, 16, bold = true,
-                )
-                Say(device, Nx.Ash, 14, Modifier.padding(top = 4.dp, bottom = 12.dp))
-            }
-            ForgeButton(if (out.hasSpectrum) "Probar el ecualizador" else "Permitir medir el sonido", if (out.hasSpectrum) vm::runCheck else act.wakeSpectrum, Modifier.fillMaxWidth(), Face.BRASS)
+            if (c.done) Say("Si oíste la diferencia, funciona. Si no, abre el Ecualizador desde Spotify, pausa y dale play.", size = 16, modifier = Modifier.padding(bottom = 12.dp))
+            ForgeButton("Probar el ecualizador", vm::runCheck, Modifier.fillMaxWidth(), Face.BRASS)
         }
     }
 }

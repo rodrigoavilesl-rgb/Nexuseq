@@ -115,10 +115,4 @@ class EqSettingsTest {
         }
     }
 
-    @Test fun engineCheck_judgesFairly() {
-        val c = cl.nexus.eq.system.EngineCheck
-        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.WORKS, c.judge(1e6 to 5e5, 1e4 to 4e5).verdict)
-        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.IGNORED, c.judge(1e6 to 5e5, 9e5 to 4.6e5).verdict)
-        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.UNKNOWN, c.judge(100.0 to 5e5, 90.0 to 5e5).verdict)
-    }
 }
