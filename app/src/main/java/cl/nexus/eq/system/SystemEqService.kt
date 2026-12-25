@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.database.ContentObserver
@@ -21,7 +20,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import cl.nexus.eq.MainActivity
 import cl.nexus.eq.R
-import cl.nexus.eq.ui.EqSettings
 import kotlin.math.abs
 
 /** Engancha un DynamicsProcessing a cada sesión de audio que abre Spotify (u otra app permitida) y lo mantiene al día. */
@@ -51,11 +49,8 @@ class SystemEqService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!SystemEqBridge.ready) {
-            // Spotify despertó al servicio sin que se abriera la app: se recupera el último ajuste guardado.
-            val s = EqSettings.fromJson(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(EqSettings.KEY, null))
-            SystemEqBridge.update(s.sound(), s.space * 10, s.bassBoost * 10)
-        }
+        // Aunque Spotify despierte al servicio con la app cerrada, aquí se recupera el sonido del parlante conectado.
+        SoundRepo.init(this)
         readVolume()
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
         SystemEqBridge.addListener(listener)
@@ -127,6 +122,7 @@ class SystemEqService : Service() {
     }
 
     private fun reapplyAll() {
+        readVolume()
         for ((id, fx) in sessions.entries.toList()) if (!apply(fx)) detach(id)
     }
 

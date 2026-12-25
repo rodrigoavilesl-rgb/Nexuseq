@@ -20,6 +20,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cl.nexus.eq.presets.Presets
+import cl.nexus.eq.system.Route
+import cl.nexus.eq.system.RouteKind
+import cl.nexus.eq.system.SoundRepo
 import cl.nexus.eq.system.SystemEqBridge
 import cl.nexus.eq.system.SystemEqService
 import cl.nexus.eq.ui.EqViewModel
@@ -145,7 +148,6 @@ class DeviceTest {
     @Test fun hiResFile_runsThroughTheDac_andScreensRender() {
         val f = File(ctx.cacheDir, "Riff de prueba.wav"); wav24(f, riff(40, 96000), 96000)
         Screen(Intent(ctx, MainActivity::class.java)).use { sc ->
-            for (k in 0..7) { Thread.sleep(300); shot("0-puertas-$k") }
             lateinit var vm: EqViewModel
             sc.onActivity { a -> vm = ViewModelProvider(a)[EqViewModel::class.java]; vm.selectPreset(Presets.byId("thrash")!!); vm.playFiles(listOf(Uri.fromFile(f))) }
             waitFor("no procesó audio") { vm.engine.hires.peak > 0.05f }
@@ -170,5 +172,35 @@ class DeviceTest {
                 if (i == 2) for (k in 1..2) { ins.uiAutomation.executeShellCommand("input swipe 540 1900 540 500 700").close(); Thread.sleep(2500); shot("$n-$k") }
             }
         }
+    }
+
+    @Test fun speakerChange_swapsTheSound_andCalibrationFailsGracefully() {
+        Screen(Intent(ctx, MainActivity::class.java).putExtra("tab", 4)).use { sc ->
+            lateinit var vm: EqViewModel
+            val phone = Route(RouteKind.PHONE, "x")
+            sc.onActivity { a ->
+                vm = ViewModelProvider(a)[EqViewModel::class.java]
+                SoundRepo.arrive(phone); vm.selectPreset(Presets.byId("doom")!!)
+                SoundRepo.arrive(Route(RouteKind.BLUETOOTH, "AIWA AWS244BT")); SoundRepo.arrive(Route(RouteKind.BLUETOOTH, "BLIK-BASS400"))
+                SoundRepo.arrive(Route(RouteKind.BLUETOOTH, "Mifa_A90"))
+            }
+            sc.onActivity {
+                assertEquals("thrash", vm.s.presetId); assertTrue(vm.speaker.guard)
+                assertEquals(Presets.byId("thrash")!!.filters.size + 2, SystemEqBridge.sound.filters.size)
+                vm.setTreble(1.5)
+                SoundRepo.arrive(phone); assertEquals("doom", vm.s.presetId)
+                SoundRepo.arrive(Route(RouteKind.BLUETOOTH, "Mifa_A90")); assertEquals(1.5, vm.s.treble, 0.0)
+            }
+            Thread.sleep(3000); shot("6-parlantes")
+            // Emulador sin parlante ni micrófono reales: debe explicar el problema, no caerse.
+            sc.onActivity { vm.measure() }
+            Thread.sleep(2500); shot("6-parlantes-midiendo")
+            waitFor("la medición no terminó", 40000) { !vm.calib.busy }
+            File(ctx.getExternalFilesDir(null), "shots/calib.txt").writeText("tomas=${vm.calib.takes.size} mensaje=${vm.calib.message}")
+            assertTrue(vm.calib.message != null || vm.calib.takes.isNotEmpty())
+            sc.onActivity { SoundRepo.editSpeaker { it.copy(calibration = listOf(cl.nexus.eq.dsp.FilterSpec(cl.nexus.eq.dsp.FilterType.PEAKING, 900.0, -2.5, 1.5), cl.nexus.eq.dsp.FilterSpec(cl.nexus.eq.dsp.FilterType.PEAKING, 3600.0, 2.2, 1.5))) } }
+            Thread.sleep(1500); ins.uiAutomation.executeShellCommand("input swipe 540 1900 540 600 700").close(); Thread.sleep(2500); shot("6-parlantes-2")
+        }
+        Screen(Intent(ctx, MainActivity::class.java).putExtra("gate", 0.35f)).use { Thread.sleep(3500); shot("0-puertas") }
     }
 }

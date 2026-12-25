@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.1.0 — 2026-12-25 · Parlantes (versionCode 10)
+Se instala encima de la v3.0.0 y conserva sus ajustes (quedan en «Este teléfono»).
+- **Perfil por parlante:** `SpeakerBook` guarda preset, tono, bandas y correcciones por salida (nombre Bluetooth, USB, cable, teléfono). `SoundRepo` es el dueño único del ajuste, compartido por pantalla y servicio: el cambio ocurre también con la app cerrada.
+- **Reconocimiento:** Mifa, Aiwa, Blik y Zealot parten con preset y piso sugeridos. Los pisos vienen de fichas publicadas y se pueden editar.
+- **Protección de graves:** Butterworth de 24 dB/oct a 0,8 × piso (−0,7 dB en el piso).
+- **Calibración con micrófono:** barrido de 6 s, tres posiciones, corrección de 200 Hz a 10 kHz al 60 %, realce máximo de 3 dB. Rechaza tomas con ruido, saturadas o muy distintas entre sí.
+- Pestaña nueva **Parlantes**.
+
 ## v3.0.0 — 2026-12-25 · Catedral (versionCode 9, `cl.nexus.eq.v3`)
 
 ### Corregido (causa raíz)

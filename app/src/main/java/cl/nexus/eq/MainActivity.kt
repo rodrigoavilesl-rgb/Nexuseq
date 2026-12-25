@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 EqScreen(
-                    vm, out, levels = { tap.levels }, animate = animate, startTab = intent.getIntExtra("tab", 0),
+                    vm, out, levels = { tap.levels }, animate = animate, startTab = intent.getIntExtra("tab", 0), gateAt = if (BuildConfig.DEBUG) intent.getFloatExtra("gate", -1f) else -1f,
                     act = Actions(
                         openAudio = { pickAudio.launch(arrayOf("audio/*")) },
                         openAutoEq = { pickText.launch(arrayOf("text/*", "application/octet-stream")) },
@@ -146,5 +146,5 @@ class MainActivity : ComponentActivity() {
         hasSpectrum = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
 
-    override fun onStop() { super.onStop(); tap.release(); vm.compare(false) }
+    override fun onStop() { super.onStop(); tap.release(); vm.compare(false); vm.cancelMeasure() }
 }

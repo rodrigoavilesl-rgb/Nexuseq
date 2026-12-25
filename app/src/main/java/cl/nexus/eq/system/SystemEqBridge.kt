@@ -6,9 +6,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 object SystemEqBridge {
     @Volatile var sound: SoundState = SoundState(); private set
 
-    /** true cuando la interfaz ya publicó un estado; si no, el servicio lee el guardado. */
-    @Volatile var ready: Boolean = false; private set
-
     @Volatile var sessionCount: Int = 0; private set
     /** Última sesión de audio enganchada (la usa el analizador de espectro). */
     @Volatile var activeSession: Int = 0; private set
@@ -36,7 +33,6 @@ object SystemEqBridge {
         sound = s
         spaceStrength = space.coerceIn(0, 1000)
         bassStrength = bass.coerceIn(0, 1000)
-        ready = true
         listeners.forEach { it() }
     }
 

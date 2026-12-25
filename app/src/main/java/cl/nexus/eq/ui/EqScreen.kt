@@ -81,6 +81,8 @@ import cl.nexus.eq.nowplaying.formatTime
 import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.presets.Presets
 import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.RouteKind
+import cl.nexus.eq.system.SpeakerBook
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -96,14 +98,14 @@ class Actions(
     val openAudio: () -> Unit, val openAutoEq: () -> Unit, val battery: () -> Unit, val notifAccess: () -> Unit, val wakeSpectrum: () -> Unit, val openSpotify: () -> Unit,
 )
 
-private enum class Tab(val label: String) { NAVE("Nave"), PRESETS("Presets"), FORJA("Forja"), ORGANO("Órgano") }
+private enum class Tab(val label: String) { NAVE("Nave"), PRESETS("Presets"), FORJA("Forja"), ORGANO("Órgano"), PARLANTES("Parlantes") }
 
 @UnstableApi
 @Composable
-fun EqScreen(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act: Actions, animate: Boolean = true, showGates: Boolean = true, startTab: Int = 0) {
+fun EqScreen(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act: Actions, animate: Boolean = true, showGates: Boolean = true, gateAt: Float = -1f, startTab: Int = 0) {
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
-    val gates = remember { Animatable(if (showGates && animate) 0f else 1f) }
-    LaunchedEffect(Unit) { if (gates.value < 1f) { delay(650); gates.animateTo(1f, tween(1150, easing = FastOutSlowInEasing)) } }
+    val gates = remember { Animatable(if (gateAt >= 0f) gateAt else if (showGates && animate) 0f else 1f) }
+    LaunchedEffect(Unit) { if (gateAt < 0f && gates.value < 1f) { delay(650); gates.animateTo(1f, tween(1150, easing = FastOutSlowInEasing)) } }
     Box(Modifier.fillMaxSize().crypt()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
@@ -112,6 +114,7 @@ fun EqScreen(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act: Actio
                     Tab.PRESETS -> PresetsTab(vm, act)
                     Tab.FORJA -> ForjaTab(vm, out)
                     Tab.ORGANO -> OrganoTab(vm)
+                    Tab.PARLANTES -> ParlantesTab(vm, out, act)
                 }
             }
             TabRail(tab) { tab = it }
@@ -132,7 +135,7 @@ private fun TabRail(sel: Int, onSelect: (Int) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Canvas(Modifier.size(30.dp)) { sigil(t, if (on) Nx.Candle else Nx.Ash, on) }
-                    Say(t.label, if (on) Nx.Candle else Nx.Ash, 14, bold = on, lines = 1)
+                    Say(t.label, if (on) Nx.Candle else Nx.Ash, 13, bold = on, lines = 1)
                 }
             }
         }
@@ -146,6 +149,7 @@ private fun DrawScope.sigil(t: Tab, c: Color, on: Boolean) {
         Tab.NAVE -> { drawPath(archPath(Rect(w * .2f, w * .06f, w * .8f, w * .94f)), c, style = st); drawCircle(c, w * .13f, Offset(w / 2, w * .46f), style = st) }
         Tab.PRESETS -> { drawRect(c, Offset(w * .16f, w * .14f), Size(w * .68f, w * .72f), style = st); drawLine(c, Offset(w * .5f, w * .14f), Offset(w * .5f, w * .86f), st.width); for (y in listOf(.36f, .52f)) { drawLine(c, Offset(w * .26f, w * y), Offset(w * .41f, w * y), st.width); drawLine(c, Offset(w * .59f, w * y), Offset(w * .74f, w * y), st.width) } }
         Tab.FORJA -> { gear(center, w * .42f, 9, 0f, c, st.width); drawCircle(c, w * .13f, center, style = st) }
+        Tab.PARLANTES -> { drawRect(c, Offset(w * .22f, w * .06f), Size(w * .56f, w * .88f), style = st); drawCircle(c, w * .17f, Offset(w / 2, w * .64f), style = st); drawCircle(c, w * .07f, Offset(w / 2, w * .28f), style = st) }
         Tab.ORGANO -> for ((i, y) in listOf(.44f, .24f, .08f, .24f, .44f).withIndex()) { val x = w * (.12f + i * .19f); drawLine(c, Offset(x, w * y), Offset(x, w * .92f), 3.2.dp.toPx()) }
     }
 }
@@ -172,7 +176,7 @@ private fun NaveTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act
                 Column(Modifier.fillMaxWidth().ironPlate()) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = goPresets).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Say("Preset activo", Nx.Ash, 14)
+                            Say("Sonando en ${vm.speaker.name}", Nx.Ash, 14, lines = 1)
                             Gothic(vm.s.presetName, 32)
                         }
                         CurveEtch(remember(chain) { EqMath.responseDb(chain, EqMath.DEFAULT_FS, etchFreqs) }, true, Modifier.width(104.dp).height(48.dp))
@@ -180,7 +184,7 @@ private fun NaveTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act
                     CompareBar(vm)
                 }
                 TrackPlate(out, act)
-                if (!out.hasSpectrum) Plate("El vitral está apagado", note = "Android pide el permiso de micrófono para leer el espectro de otra app. NEXUS.EQ no graba ni usa el micrófono.") {
+                if (!out.hasSpectrum) Plate("El vitral está apagado", note = "Android pide el permiso de micrófono para leer el espectro de otra app. NEXUS.EQ solo usa el micrófono si tú calibras un parlante.") {
                     ForgeButton("Encender el vitral", act.wakeSpectrum, Modifier.fillMaxWidth(), Face.BRASS)
                 }
                 if (out.links == 0) LinkPlate(out, act)
@@ -391,6 +395,69 @@ private fun ForjaTab(vm: EqViewModel, out: Outside) {
 private fun DacSlider(label: String, hint: String, value: Double, max: Double, origin: Double = 0.0, onSet: (Double) -> Unit) {
     var live by remember(value) { mutableStateOf(value.toFloat()) }
     GearSlider(label, "${(live * 100).roundToInt()} %", live, 0f..max.toFloat(), { live = (it * 20).roundToInt() / 20f }, hint = hint, origin = origin.toFloat(), onDone = { onSet(live.toDouble()) })
+}
+
+// ── Parlantes ───────────────────────────────────────────────────────────────
+
+@UnstableApi
+@Composable
+private fun ParlantesTab(vm: EqViewModel, out: Outside, act: Actions) {
+    val sp = vm.speaker
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Gothic("Parlantes", 34, Modifier.padding(start = 6.dp, top = 8.dp))
+        Column(Modifier.fillMaxWidth().ironPlate().padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Say("Conectado ahora", Nx.GlassGreen, 14, bold = true)
+            Say(sp.name, size = 24, bold = true, lines = 1)
+            Say(if (vm.fresh == sp.name) "Es nuevo: partí con ${vm.s.presetName}. Cámbialo y quedará guardado." else "Preset ${vm.s.presetName}. Lo que ajustes queda guardado para este.", Nx.Ash, 15)
+            Spacer(Modifier.height(12.dp))
+            SealToggle("Protección de graves", if (sp.guard) "Corta lo que este parlante no alcanza a reproducir" else "Apagada: pasa todo el grave", sp.guard, vm::setGuard)
+            if (sp.guard) GearSlider("Grave más bajo", "${sp.floorHz.roundToInt()} Hz", sp.floorHz.toFloat(), SpeakerBook.FLOOR_MIN.toFloat()..SpeakerBook.FLOOR_MAX.toFloat(), { vm.setFloor(it.toDouble()) }, hint = "súbelo si distorsiona")
+        }
+        CalibPlate(vm, out, act)
+        val others = vm.speakers.filter { it.id != sp.id }
+        Plate("Guardados", note = if (others.isEmpty()) "Conecta otro parlante por Bluetooth y aparecerá aquí con su propio sonido." else "Al conectarlos cargan su sonido solos.") {
+            for (o in others) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Say(o.name, size = 17, bold = true, lines = 1)
+                    Say(listOfNotNull(o.settings.presetName, if (o.guard) "desde ${o.floorHz.roundToInt()} Hz" else null, if (o.calibration.isNotEmpty()) "calibrado" else null).joinToString(" · "), Nx.Ash, 14, lines = 1)
+                }
+                TextButton(onClick = { vm.forgetSpeaker(o.id) }) { Text("Olvidar", color = Nx.BloodHi) }
+            }
+        }
+    }
+}
+
+@UnstableApi
+@Composable
+private fun CalibPlate(vm: EqViewModel, out: Outside, act: Actions) {
+    val c = vm.calib; val sp = vm.speaker
+    Plate("Calibrar", note = "Afina medios y agudos con el micrófono del celular. No graba archivos y no toca los graves.") {
+        if (sp.kind == RouteKind.PHONE || sp.kind == RouteKind.WIRED) { Say("Conecta un parlante Bluetooth para calibrarlo. No sirve con audífonos.", size = 16); return@Plate }
+        if (sp.calibration.isNotEmpty()) {
+            SealToggle("Corrección medida", "${sp.calibration.size} ajustes. Apágala para comparar", sp.calibrated, vm::useCalibration)
+            CurveEtch(remember(sp.calibration) { EqMath.responseDb(sp.calibration, EqMath.DEFAULT_FS, etchFreqs) }, sp.calibrated, Modifier.fillMaxWidth().height(64.dp).padding(vertical = 6.dp))
+        }
+        if (c.busy) {
+            Say("Midiendo posición ${c.takes.size + 1} de ${EqViewModel.TAKES}. Silencio y quieto, son 9 segundos.", Nx.Candle, 16, bold = true)
+            Spacer(Modifier.height(10.dp)); ForgeButton("Cancelar", vm::cancelMeasure, Modifier.fillMaxWidth())
+        } else {
+            val step = if (c.done) 0 else c.takes.size
+            if (!c.done) Say(
+                when (step) {
+                    0 -> "Pon el parlante a volumen medio y el celular a unos 50 cm, con el micrófono apuntando a él. Sonará un barrido de grave a agudo."
+                    1 -> "Primera lista. Mueve el celular unos 20 cm a la izquierda, a la misma distancia."
+                    else -> "Falta una. Ahora unos 20 cm a la derecha del punto inicial."
+                }, size = 16,
+            )
+            c.message?.let { Say(it, Nx.Candle, 15, Modifier.padding(top = 8.dp), bold = true) }
+            Spacer(Modifier.height(12.dp))
+            ForgeButton(
+                if (!out.hasSpectrum) "Permitir el micrófono" else if (step > 0) "Medir posición ${step + 1} de ${EqViewModel.TAKES}" else if (sp.calibration.isNotEmpty()) "Calibrar de nuevo" else "Empezar",
+                if (!out.hasSpectrum) act.wakeSpectrum else vm::measure, Modifier.fillMaxWidth(), Face.BRASS,
+            )
+            if (step > 0) { Spacer(Modifier.height(8.dp)); ForgeButton("Empezar de cero", vm::cancelMeasure, Modifier.fillMaxWidth()) }
+        }
+    }
 }
 
 // ── Órgano ──────────────────────────────────────────────────────────────────

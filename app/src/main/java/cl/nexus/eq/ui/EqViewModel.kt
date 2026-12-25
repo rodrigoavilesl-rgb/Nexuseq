@@ -15,7 +15,20 @@ import cl.nexus.eq.player.PlayerEngine
 import cl.nexus.eq.presets.CustomPresetStore
 import cl.nexus.eq.presets.KeyValueStore
 import cl.nexus.eq.presets.Preset
+import cl.nexus.eq.calib.CalibMath
+import cl.nexus.eq.calib.Calibrator
+import cl.nexus.eq.calib.Take
 import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.RouteKind
+import cl.nexus.eq.system.SoundRepo
+import cl.nexus.eq.system.Speaker
+import cl.nexus.eq.system.SpeakerBook
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+import androidx.lifecycle.viewModelScope
 import cl.nexus.eq.system.SoundEngine
 import cl.nexus.eq.system.SystemEqBridge
 import cl.nexus.eq.system.SystemEqService
@@ -29,33 +42,71 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         override fun putString(k: String, v: String) = sp.edit().putString(k, v).apply()
     })
 
-    var s by mutableStateOf(EqSettings.fromJson(sp.getString(EqSettings.KEY, null))); private set
+    var s by mutableStateOf(EqSettings()); private set
+    var speaker by mutableStateOf(Speaker("", "", RouteKind.PHONE)); private set
+    var speakers by mutableStateOf<List<Speaker>>(emptyList()); private set
+    /** Parlante estrenado hace un momento: se le cargó un punto de partida. */
+    var fresh by mutableStateOf<String?>(null); private set
     /** Mientras se mantiene presionado COMPARAR suena el original. */
     var comparing by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null); private set
     var customPresets by mutableStateOf(customStore.list()); private set
 
+    private val sync: () -> Unit = { pull() }
+
     init {
+        SoundRepo.init(app)
+        SoundRepo.addListener(sync)
+        pull()
+    }
+
+    /** El repositorio manda: aquí solo se refleja en pantalla y en el reproductor propio. */
+    private fun pull() {
+        if (speaker.id != SoundRepo.speaker.id) { calibJob?.cancel(); calib = CalibUi() }
+        speaker = SoundRepo.speaker; s = speaker.settings; speakers = SoundRepo.speakers
+        comparing = SoundRepo.bypass; fresh = SoundRepo.fresh
         engine.setDac(s.dac)
-        push()
-    }
-
-    private fun set(n: EqSettings) {
-        s = n
-        sp.edit().putString(EqSettings.KEY, n.toJson()).apply()
-        push()
-    }
-
-    private fun push() {
-        val snd = s.sound(comparing)
-        SystemEqBridge.update(snd, s.space * 10, s.bassBoost * 10)
-        val plan = SoundEngine.plan(snd, SystemEqBridge.attenuationDb)
+        val plan = SoundEngine.plan(SoundRepo.sound(), SystemEqBridge.attenuationDb)
         engine.hires.setChain(plan.filters, plan.inputGainDb)
     }
 
-    fun totalDb(): Double = SoundEngine.plan(s.sound(), SystemEqBridge.attenuationDb).inputGainDb
+    private fun set(n: EqSettings) = SoundRepo.edit { n }
 
-    fun compare(on: Boolean) { if (comparing != on) { comparing = on; push() } }
+    fun totalDb(): Double = SoundEngine.plan(s.sound(extra = speaker.fixes()), SystemEqBridge.attenuationDb).inputGainDb
+
+    fun compare(on: Boolean) = SoundRepo.compare(on)
+
+    // ── Parlante ──
+    fun setGuard(on: Boolean) = SoundRepo.editSpeaker { it.copy(guard = on) }
+    fun setFloor(hz: Double) = SoundRepo.editSpeaker { it.copy(floorHz = ((hz / 5).roundToInt() * 5.0).coerceIn(SpeakerBook.FLOOR_MIN, SpeakerBook.FLOOR_MAX)) }
+    fun useCalibration(on: Boolean) = SoundRepo.editSpeaker { it.copy(calibrated = on) }
+    fun forgetSpeaker(id: String) = SoundRepo.forget(id)
+
+    var calib by mutableStateOf(CalibUi()); private set
+    private var calibJob: Job? = null
+    private val calibrator = Calibrator(app)
+
+    fun measure() {
+        if (calib.busy) return
+        val takes = if (calib.done) emptyList() else calib.takes
+        calib = CalibUi(takes, busy = true)
+        engine.player.pause()
+        calibJob = viewModelScope.launch {
+            calib = try {
+                val all = takes + calibrator.take()
+                if (all.size < TAKES) CalibUi(all) else {
+                    val r = withContext(Dispatchers.Default) { CalibMath.solve(all) }
+                    if (r.spreadDb > 4.0) CalibUi(message = "Las tres tomas salieron muy distintas. Repite sin mover el parlante y con el celular siempre apuntando a él.")
+                    else {
+                        SoundRepo.editSpeaker { it.copy(calibration = r.filters, calibrated = true) }
+                        CalibUi(all, done = true, message = if (r.filters.isEmpty()) "Ya suena parejo: no hizo falta corregir." else "Listo. Corrección aplicada con ${r.filters.size} ${if (r.filters.size == 1) "ajuste" else "ajustes"}.")
+                    }
+                }
+            } catch (e: Calibrator.Bad) { CalibUi(takes, message = e.message) }
+        }
+    }
+
+    fun cancelMeasure() { calibJob?.cancel(); calib = CalibUi() }
 
     /** Elegir un preset parte limpio: suma cero de tono y bandas, para que suene como fue diseñado. */
     fun selectPreset(p: Preset) = set(s.copy(presetId = p.id, presetName = p.name, base = p.filters, autoPreamp = true, bands = List(10) { 0.0 }, bass = 0.0, mid = 0.0, treble = 0.0))
@@ -71,7 +122,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun setDynamics(d: Dynamics) = set(s.copy(dynamics = d))
     fun setAdaptive(on: Boolean) = set(s.copy(adaptive = on))
 
-    fun setDac(c: DacConfig) { set(s.copy(dac = c)); engine.setDac(c) }
+    fun setDac(c: DacConfig) = set(s.copy(dac = c))
 
     fun saveCurrentAsPreset(name: String): Boolean = try {
         val p = customStore.save(name, s.chain())
@@ -103,5 +154,10 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         pl.play()
     }
 
-    override fun onCleared() { engine.release(); super.onCleared() }
+    override fun onCleared() { SoundRepo.removeListener(sync); engine.release(); super.onCleared() }
+
+    companion object { const val TAKES = 3 }
 }
+
+/** Estado de la calibración en pantalla. */
+data class CalibUi(val takes: List<Take> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val message: String? = null)

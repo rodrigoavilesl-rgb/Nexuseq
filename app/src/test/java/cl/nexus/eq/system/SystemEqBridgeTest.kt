@@ -1,7 +1,6 @@
 package cl.nexus.eq.system
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SystemEqBridgeTest {
@@ -10,7 +9,6 @@ class SystemEqBridgeTest {
         val l: () -> Unit = { calls++ }
         SystemEqBridge.addListener(l)
         SystemEqBridge.update(SoundState(ampDb = 6.0), 5000, -20)
-        assertTrue(SystemEqBridge.ready)
         assertEquals(6.0, SystemEqBridge.sound.ampDb, 0.0)
         assertEquals(1000, SystemEqBridge.spaceStrength)
         assertEquals(0, SystemEqBridge.bassStrength)

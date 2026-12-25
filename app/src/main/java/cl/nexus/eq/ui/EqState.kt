@@ -64,7 +64,8 @@ data class EqSettings(
 ) {
     fun chain(): List<FilterSpec> = buildChain(base, bands.toDoubleArray(), MAX_FILTERS, toneFilters(bass, mid, treble))
 
-    fun sound(bypass: Boolean = false) = SoundState(chain(), manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass)
+    /** [extra]: correcciones del parlante; no gastan el cupo de filtros del usuario. */
+    fun sound(bypass: Boolean = false, extra: List<FilterSpec> = emptyList()) = SoundState(chain() + extra, manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass)
 
     fun toJson(): String = JSONObject()
         .put("v", 3).put("presetId", presetId).put("presetName", presetName)
