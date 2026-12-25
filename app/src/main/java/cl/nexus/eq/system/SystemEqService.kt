@@ -106,7 +106,7 @@ class SystemEqService : Service() {
 
     private fun attach(session: Int) {
         if (session <= 0 || sessions.containsKey(session)) return
-        val fx = BandMapper.TIERS.firstNotNullOfOrNull { create(session, it) } ?: return
+        val fx = BandMapper.TIERS.toList().firstNotNullOfOrNull { create(session, it) } ?: return
         sessions[session] = fx
         publish()
         SystemEqBridge.engineBands = fx.map.edges.size
