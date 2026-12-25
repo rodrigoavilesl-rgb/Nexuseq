@@ -52,6 +52,10 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null); private set
     var customPresets by mutableStateOf(customStore.list()); private set
 
+    // Antes de init: pull() ya los usa.
+    var calib by mutableStateOf(CalibUi()); private set
+    private var calibJob: Job? = null
+    private val calibrator = Calibrator(app)
     private val sync: () -> Unit = { pull() }
 
     init {
@@ -81,10 +85,6 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun setFloor(hz: Double) = SoundRepo.editSpeaker { it.copy(floorHz = ((hz / 5).roundToInt() * 5.0).coerceIn(SpeakerBook.FLOOR_MIN, SpeakerBook.FLOOR_MAX)) }
     fun useCalibration(on: Boolean) = SoundRepo.editSpeaker { it.copy(calibrated = on) }
     fun forgetSpeaker(id: String) = SoundRepo.forget(id)
-
-    var calib by mutableStateOf(CalibUi()); private set
-    private var calibJob: Job? = null
-    private val calibrator = Calibrator(app)
 
     fun measure() {
         if (calib.busy) return
