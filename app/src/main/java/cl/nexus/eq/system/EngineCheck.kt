@@ -13,7 +13,7 @@ import kotlin.math.log10
 object EngineCheck {
     enum class Verdict { WORKS, IGNORED, UNKNOWN }
     /** [dropDb]: cuánto bajaron los graves respecto de los medios en modo radio. */
-    data class Result(val verdict: Verdict, val dropDb: Double)
+    data class Result(val verdict: Verdict, val dropDb: Double, val detail: String = "")
 
     const val PHASE_MS = 2400L
     private val radio = Presets.byId("mezcla_translation")!!.filters
@@ -38,21 +38,23 @@ object EngineCheck {
 
     suspend fun run(onPhase: (Boolean) -> Unit): Result {
         val sums = Array(2) { DoubleArray(2) }
+        val frames = IntArray(2)
+        var why = ""
         var slot = -1
         val viz = runCatching {
             Visualizer(0).apply {
                 captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
-                scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
+                scalingMode = Visualizer.SCALING_MODE_NORMALIZED // aunque el volumen esté bajo; solo importa la proporción
                 setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                     override fun onWaveFormDataCapture(v: Visualizer?, w: ByteArray?, r: Int) = Unit
                     override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, r: Int) {
                         val s = slot
-                        if (fft != null && s >= 0) { val (l, m) = split(fft, r / 1000.0); sums[s][0] += l; sums[s][1] += m }
+                        if (fft != null && s >= 0) { val (l, m) = split(fft, r / 1000.0); sums[s][0] += l; sums[s][1] += m; frames[s]++ }
                     }
                 }, Visualizer.getMaxCaptureRate(), false, true)
                 enabled = true
             }
-        }.getOrNull()
+        }.onFailure { why = "${it.javaClass.simpleName} ${it.message}" }.getOrNull()
         try {
             repeat(3) {
                 for (thin in listOf(false, true)) {
@@ -69,7 +71,7 @@ object EngineCheck {
             SoundRepo.probe(null)
             runCatching { viz?.enabled = false }; runCatching { viz?.release() }
         }
-        if (viz == null) return Result(Verdict.UNKNOWN, 0.0)
-        return judge(sums[0][0] to sums[0][1], sums[1][0] to sums[1][1])
+        if (viz == null) return Result(Verdict.UNKNOWN, 0.0, "sin medidor: $why")
+        return judge(sums[0][0] to sums[0][1], sums[1][0] to sums[1][1]).copy(detail = "cuadros=${frames.toList()} energía=${sums.map { it.map { v -> v.toLong() } }}")
     }
 }
