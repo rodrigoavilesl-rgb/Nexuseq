@@ -91,7 +91,7 @@ class EqSettingsTest {
     @Test fun roundTrip_keepsEverything() {
         val s = EqSettings(
             "death_metal", "Death metal", cl.nexus.eq.presets.Presets.byId("death_metal")!!.filters, List(10) { it - 4.5 }, 2.0, -1.0, 0.5, 3.0, false, -4.0, 40, 20,
-            cl.nexus.eq.system.Dynamics.DENSA, true, cl.nexus.eq.dsp.DacConfig(4, cl.nexus.eq.dsp.DacFilter.MINIMA, 0.3, 0.5, 1.2),
+            cl.nexus.eq.system.Dynamics.DENSA, true, cl.nexus.eq.dsp.DacConfig(4, cl.nexus.eq.dsp.DacFilter.MINIMA, 0.3, 0.5, 1.2), 150,
         )
         assertEquals(s, EqSettings.fromJson(s.toJson()))
     }
@@ -104,5 +104,21 @@ class EqSettingsTest {
         val s = EqSettings.fromJson("""{"bass":99,"amp":80,"space":900,"dynamics":"X","width":9}""")
         assertEquals(12.0, s.bass, 0.0); assertEquals(12.0, s.amp, 0.0); assertEquals(100, s.space)
         assertEquals(cl.nexus.eq.system.Dynamics.PURA, s.dynamics); assertEquals(2.0, s.dac.width, 0.0)
+    }
+
+    @Test fun strength_scalesPreset_butNotUserBands_andNeverClips() {
+        for (p in cl.nexus.eq.presets.Presets.all) {
+            val s = EqSettings(base = p.filters, bands = List(10) { if (it == 5) 2.0 else 0.0 }, strength = 200)
+            assertEquals(p.id, 2.0, s.chain().last().gainDb, 0.0)
+            val plan = cl.nexus.eq.system.SoundEngine.plan(s.sound())
+            org.junit.Assert.assertTrue(p.id, cl.nexus.eq.dsp.EqMath.responseDb(plan.filters, 48000.0).max() + plan.inputGainDb <= 0.05)
+        }
+    }
+
+    @Test fun engineCheck_judgesFairly() {
+        val c = cl.nexus.eq.system.EngineCheck
+        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.WORKS, c.judge(1e6 to 5e5, 1e4 to 4e5).verdict)
+        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.IGNORED, c.judge(1e6 to 5e5, 9e5 to 4.6e5).verdict)
+        assertEquals(cl.nexus.eq.system.EngineCheck.Verdict.UNKNOWN, c.judge(100.0 to 5e5, 90.0 to 5e5).verdict)
     }
 }

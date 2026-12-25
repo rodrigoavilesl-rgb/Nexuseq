@@ -1,4 +1,4 @@
-# NEXUS.EQ v3.1.0 — Ecualizador y amplificador para Android
+# NEXUS.EQ v3.1.1 — Ecualizador y amplificador para Android
 
 App nativa en Kotlin y Jetpack Compose. Dos rutas de audio:
 

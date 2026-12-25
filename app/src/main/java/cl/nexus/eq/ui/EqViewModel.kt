@@ -19,6 +19,7 @@ import cl.nexus.eq.calib.CalibMath
 import cl.nexus.eq.calib.Calibrator
 import cl.nexus.eq.calib.Take
 import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.EngineCheck
 import cl.nexus.eq.system.RouteKind
 import cl.nexus.eq.system.SoundRepo
 import cl.nexus.eq.system.Speaker
@@ -111,6 +112,20 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     /** Elegir un preset parte limpio: suma cero de tono y bandas, para que suene como fue diseñado. */
     fun selectPreset(p: Preset) = set(s.copy(presetId = p.id, presetName = p.name, base = p.filters, autoPreamp = true, bands = List(10) { 0.0 }, bass = 0.0, mid = 0.0, treble = 0.0))
 
+    fun setStrength(p: Int) = set(s.copy(strength = ((p / 10.0).roundToInt() * 10).coerceIn(50, 200)))
+
+    var check by mutableStateOf(CheckUi()); private set
+
+    /** Alterna normal y «radio» sobre lo que esté sonando y mide si la salida cambió. */
+    fun runCheck() {
+        if (check.running) return
+        check = CheckUi(running = true)
+        viewModelScope.launch {
+            val r = EngineCheck.run { thin -> check = CheckUi(running = true, radio = thin) }
+            check = CheckUi(result = r)
+        }
+    }
+
     fun setBand(i: Int, v: Double) = set(s.copy(bands = s.bands.toMutableList().also { it[i] = snapTone(v) }))
     fun resetBands() = set(s.copy(bands = List(10) { 0.0 }))
     fun setBass(db: Double) = set(s.copy(bass = snapTone(db)))
@@ -127,6 +142,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun saveCurrentAsPreset(name: String): Boolean = try {
         val p = customStore.save(name, s.chain())
         customPresets = customStore.list()
+        set(s.copy(strength = 100)) // la curva guardada ya trae la fuerza aplicada
         selectPreset(p)
         true
     } catch (e: IllegalArgumentException) {
@@ -158,6 +174,8 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object { const val TAKES = 3 }
 }
+
+data class CheckUi(val running: Boolean = false, val radio: Boolean = false, val result: EngineCheck.Result? = null)
 
 /** Estado de la calibración en pantalla. */
 data class CalibUi(val takes: List<Take> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val message: String? = null)

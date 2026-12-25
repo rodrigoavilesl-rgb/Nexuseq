@@ -81,6 +81,7 @@ import cl.nexus.eq.nowplaying.formatTime
 import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.presets.Presets
 import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.EngineCheck
 import cl.nexus.eq.system.RouteKind
 import cl.nexus.eq.system.SpeakerBook
 import kotlinx.coroutines.delay
@@ -183,6 +184,7 @@ private fun NaveTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act
                     }
                     CompareBar(vm)
                 }
+                if (out.links > 0) CheckPlate(vm, out, act)
                 TrackPlate(out, act)
                 if (!out.hasSpectrum) Plate("El vitral está apagado", note = "Android pide el permiso de micrófono para leer el espectro de otra app. NEXUS.EQ solo usa el micrófono si tú calibras un parlante.") {
                     ForgeButton("Encender el vitral", act.wakeSpectrum, Modifier.fillMaxWidth(), Face.BRASS)
@@ -198,6 +200,29 @@ private fun NaveTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act
                 }
                 Say("NEXUS.EQ ${BuildConfig.VERSION_NAME}${if (BuildConfig.NOW_PLAYING) "" else " lite"} · ${out.event}", Nx.Ash, 13, Modifier.padding(horizontal = 6.dp).padding(bottom = 16.dp))
             }
+        }
+    }
+}
+
+@UnstableApi
+@Composable
+private fun CheckPlate(vm: EqViewModel, out: Outside, act: Actions) {
+    val c = vm.check
+    Plate("¿No notas cambios?", note = "Con música sonando, alterna tres veces entre tu sonido y uno de radio a pilas, y mide la salida del teléfono.") {
+        if (c.running) Say(if (c.radio) "Ahora: RADIO A PILAS" else "Ahora: TU SONIDO", if (c.radio) Nx.Candle else Nx.GlassGreen, 20, bold = true, modifier = Modifier.padding(vertical = 12.dp))
+        else {
+            c.result?.let {
+                val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}"
+                Say(
+                    when (it.verdict) {
+                        EngineCheck.Verdict.WORKS -> "Funciona: los graves bajaron ${it.dropDb.roundToInt()} dB en modo radio. Si tus presets te parecen suaves, sube la Fuerza en Presets."
+                        EngineCheck.Verdict.IGNORED -> "El teléfono acepta el ecualizador, pero no lo aplica al sonido. Envía una captura de esto."
+                        EngineCheck.Verdict.UNKNOWN -> "No pude medir. Repite con una canción con bajo y buen volumen. Si oíste el cambio a radio, funciona."
+                    }, if (it.verdict == EngineCheck.Verdict.WORKS) Nx.GlassGreen else Nx.Candle, 16, bold = true,
+                )
+                Say(device, Nx.Ash, 14, Modifier.padding(top = 4.dp, bottom = 12.dp))
+            }
+            ForgeButton(if (out.hasSpectrum) "Probar el ecualizador" else "Permitir medir el sonido", if (out.hasSpectrum) vm::runCheck else act.wakeSpectrum, Modifier.fillMaxWidth(), Face.BRASS)
         }
     }
 }
@@ -297,6 +322,9 @@ private fun PresetsTab(vm: EqViewModel, act: Actions) {
                     contentAlignment = Alignment.Center,
                 ) { Say(c, if (on) Color.White else Nx.Bone, 15, bold = on, lines = 1) }
             }
+        }
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            GearSlider("Fuerza", "${vm.s.strength} %", vm.s.strength.toFloat(), 50f..200f, { vm.setStrength(it.roundToInt()) }, hint = "súbela para notar más", origin = 100f)
         }
         if (list.isEmpty()) Say("Todavía no guardas ninguno. Ajusta la Forja o el Órgano y toca «Guardar el mío».", Nx.Ash, 16, Modifier.padding(24.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.1.1 — 2026-12-25 (versionCode 11)
+- **Prueba del ecualizador** en Nave: alterna tu sonido con uno de radio y mide la salida final (sesión 0). «Enlazado» solo indicaba que Android aceptó el efecto.
+- **Fuerza del preset** 50–200 %.
+- El aviso «Es nuevo» desaparece al primer cambio y ya no nombra un preset equivocado.
+
 ## v3.1.0 — 2026-12-25 · Parlantes (versionCode 10)
 Se instala encima de la v3.0.0 y conserva sus ajustes (quedan en «Este teléfono»).
 - **Perfil por parlante:** `SpeakerBook` guarda preset, tono, bandas y correcciones por salida (nombre Bluetooth, USB, cable, teléfono). `SoundRepo` es el dueño único del ajuste, compartido por pantalla y servicio: el cambio ocurre también con la app cerrada.

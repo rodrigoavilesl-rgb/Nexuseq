@@ -135,6 +135,13 @@ class DeviceTest {
             Thread.sleep(3500)
             assertEquals("el motor rechazó un cambio: ${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount)
             shot("1-nave-enlazada")
+            // Lo decisivo: ¿cambia el sonido que SALE, medido después de los efectos?
+            sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].runCheck() }
+            var res: cl.nexus.eq.system.EngineCheck.Result? = null
+            waitFor("la prueba del motor no terminó", 40000) { sc.onActivity { res = ViewModelProvider(it)[EqViewModel::class.java].check.result }; res != null }
+            File(ctx.getExternalFilesDir(null), "shots/motor.txt").writeText(res.toString())
+            ins.uiAutomation.executeShellCommand("input swipe 540 1900 540 1100 700").close(); Thread.sleep(2500); shot("1-nave-prueba")
+            assertEquals("salida real: $res", cl.nexus.eq.system.EngineCheck.Verdict.WORKS, res!!.verdict)
             val seen = ArrayList<FloatArray>()
             waitFor("el espectro no llega") { seen.add(sc.a!!.tap.levels); sc.a!!.tap.live && seen.size > 25 }
             val moving = (0 until 24).count { b -> seen.maxOf { it[b] } - seen.minOf { it[b] } > 0.05f }

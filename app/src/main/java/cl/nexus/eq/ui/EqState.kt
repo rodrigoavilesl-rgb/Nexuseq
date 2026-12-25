@@ -61,8 +61,10 @@ data class EqSettings(
     val dynamics: Dynamics = Dynamics.PURA,
     val adaptive: Boolean = false,
     val dac: DacConfig = DacConfig(),
+    /** Fuerza del preset en %: escala sus realces y recortes. 100 = como fue diseñado. */
+    val strength: Int = 100,
 ) {
-    fun chain(): List<FilterSpec> = buildChain(base, bands.toDoubleArray(), MAX_FILTERS, toneFilters(bass, mid, treble))
+    fun chain(): List<FilterSpec> = buildChain(base.map { it.copy(gainDb = (it.gainDb * strength / 100).coerceIn(-15.0, 12.0)) }, bands.toDoubleArray(), MAX_FILTERS, toneFilters(bass, mid, treble))
 
     /** [extra]: correcciones del parlante; no gastan el cupo de filtros del usuario. */
     fun sound(bypass: Boolean = false, extra: List<FilterSpec> = emptyList()) = SoundState(chain() + extra, manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass)
@@ -77,7 +79,7 @@ data class EqSettings(
         .put("autoPreamp", autoPreamp).put("manualPreamp", manualPreamp)
         .put("space", space).put("bassBoost", bassBoost)
         .put("dynamics", dynamics.name).put("adaptive", adaptive)
-        .put("os", dac.oversample).put("fir", dac.filter.name).put("tube", dac.tube).put("cross", dac.crossfeed).put("width", dac.width)
+        .put("strength", strength).put("os", dac.oversample).put("fir", dac.filter.name).put("tube", dac.tube).put("cross", dac.crossfeed).put("width", dac.width)
         .toString()
 
     companion object {
@@ -111,6 +113,7 @@ data class EqSettings(
                         o.optInt("os", 2), runCatching { DacFilter.valueOf(o.optString("fir")) }.getOrDefault(DacFilter.LINEAL),
                         o.optDouble("tube", 0.0).coerceIn(0.0, 1.0), o.optDouble("cross", 0.0).coerceIn(0.0, 1.0), o.optDouble("width", 1.0).coerceIn(0.0, 2.0),
                     ),
+                    strength = o.optInt("strength", 100).coerceIn(50, 200),
                 )
             }.getOrDefault(EqSettings())
         }

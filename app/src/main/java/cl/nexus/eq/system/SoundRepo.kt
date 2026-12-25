@@ -69,12 +69,17 @@ object SoundRepo {
         publish()
     }
 
+    /** El aviso de «parlante nuevo» se va apenas el usuario ajusta algo. */
     fun edit(f: (EqSettings) -> EqSettings) = editSpeaker { it.copy(settings = f(it.settings)) }
-    fun editSpeaker(f: (Speaker) -> Speaker) { book.update(f(book.current)); publish() }
+    fun editSpeaker(f: (Speaker) -> Speaker) { fresh = null; book.update(f(book.current)); publish() }
     fun forget(id: String) { book.forget(id); publish() }
     fun compare(on: Boolean) { if (bypass != on) { bypass = on; publish() } }
 
-    fun sound(): SoundState = speaker.settings.sound(bypass, speaker.fixes())
+    private var probing: List<cl.nexus.eq.dsp.FilterSpec>? = null
+    /** Sonido de prueba pasajero; no se guarda ni toca el ajuste del usuario. */
+    fun probe(f: List<cl.nexus.eq.dsp.FilterSpec>?) { if (probing !== f) { probing = f; publish() } }
+
+    fun sound(): SoundState = probing?.let { SoundState(it) } ?: speaker.settings.sound(bypass, speaker.fixes())
 
     private fun publish() {
         val s = speaker.settings
