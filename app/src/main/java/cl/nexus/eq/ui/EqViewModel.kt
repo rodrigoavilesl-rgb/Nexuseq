@@ -26,6 +26,7 @@ import cl.nexus.eq.system.Speaker
 import cl.nexus.eq.system.SpeakerBook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -51,6 +52,9 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     /** Mientras se mantiene presionado COMPARAR suena el original. */
     var comparing by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null); private set
+    var stage by mutableStateOf(0); private set
+    var igniting by mutableStateOf(false); private set
+    private var ignition: Job? = null
     var customPresets by mutableStateOf(customStore.list()); private set
 
     // Antes de init: pull() ya los usa.
@@ -69,7 +73,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     private fun pull() {
         if (speaker.id != SoundRepo.speaker.id) { calibJob?.cancel(); calib = CalibUi() }
         speaker = SoundRepo.speaker; s = speaker.settings; speakers = SoundRepo.speakers
-        comparing = SoundRepo.bypass; fresh = SoundRepo.fresh
+        comparing = SoundRepo.bypass; stage = SoundRepo.stage; fresh = SoundRepo.fresh
         engine.setDac(s.dac)
         val plan = SoundEngine.plan(SoundRepo.sound(), SystemEqBridge.attenuationDb)
         engine.hires.setChain(plan.filters, plan.inputGainDb)
@@ -80,6 +84,17 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun totalDb(): Double = SoundEngine.plan(s.sound(extra = speaker.fixes()), SystemEqBridge.attenuationDb).inputGainDb
 
     fun compare(on: Boolean) = SoundRepo.compare(on)
+
+    /** Enciende los sistemas en orden; cada paso se oye antes de pasar al siguiente. */
+    fun ignite() {
+        if (igniting || SoundRepo.powered) return
+        igniting = true
+        ignition = viewModelScope.launch {
+            try { for (n in 1..SoundRepo.FULL) { SoundRepo.toStage(n); delay(STEP_MS) } } finally { igniting = false }
+        }
+    }
+
+    fun shutDown() { ignition?.cancel(); SoundRepo.toStage(0) }
 
     // ── Parlante ──
     fun setGuard(on: Boolean) = SoundRepo.editSpeaker { it.copy(guard = on) }
@@ -172,7 +187,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() { SoundRepo.removeListener(sync); engine.release(); super.onCleared() }
 
-    companion object { const val TAKES = 3 }
+    companion object { const val TAKES = 3; const val STEP_MS = 1100L }
 }
 
 data class CheckUi(val running: Boolean = false, val radio: Boolean = false, val result: EngineCheck.Result? = null)

@@ -22,6 +22,14 @@ object SoundRepo {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     var bypass = false; private set
+
+    /**
+     * Encendido por etapas: 0 apagado, 1 enlace, 2 parlante, 3 sonido a media fuerza, 4 completo.
+     * Cada etapa cambia de verdad lo que suena. Solo se guarda apagado o encendido.
+     */
+    var stage = 0; private set
+    val powered: Boolean get() = stage == FULL
+    private lateinit var savePower: (Boolean) -> Unit
     /** Nombre del parlante recién estrenado, para avisar en pantalla. */
     var fresh: String? = null; private set
 
@@ -41,6 +49,8 @@ object SoundRepo {
             override fun getString(k: String) = sp.getString(k, null)
             override fun putString(k: String, v: String) = sp.edit().putString(k, v).apply()
         })
+        stage = if (sp.getBoolean(KEY_POWER, false)) FULL else 0
+        savePower = { sp.edit().putBoolean(KEY_POWER, it).apply() }
         am = ctx.applicationContext.getSystemService(AudioManager::class.java)
         am.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         arrive(route())
@@ -79,12 +89,29 @@ object SoundRepo {
     /** Sonido de prueba pasajero; no se guarda ni toca el ajuste del usuario. */
     fun probe(f: List<cl.nexus.eq.dsp.FilterSpec>?) { if (probing !== f) { probing = f; publish() } }
 
-    fun sound(): SoundState = probing?.let { SoundState(it) } ?: speaker.settings.sound(bypass, speaker.fixes())
+    fun toStage(n: Int) { stage = n.coerceIn(0, FULL); if (stage == 0 || stage == FULL) savePower(stage == FULL); publish() }
+
+    fun sound(): SoundState = probing?.let { SoundState(it) } ?: staged(speaker, stage, bypass)
 
     private fun publish() {
         val s = speaker.settings
-        SystemEqBridge.update(sound(), s.space * 10, s.bassBoost * 10)
+        val full = stage == FULL && !bypass
+        SystemEqBridge.update(sound(), if (full) s.space * 10 else 0, if (full) s.bassBoost * 10 else 0)
         listeners.forEach { it() }
+    }
+
+    const val FULL = 4
+    private const val KEY_POWER = "power"
+
+    /** Qué suena en cada etapa. Apagado = original al mismo volumen percibido, para que encender no sea solo «más fuerte». */
+    fun staged(sp: Speaker, stage: Int, bypass: Boolean = false): SoundState {
+        val s = sp.settings
+        return when {
+            bypass || stage <= 1 -> s.sound(true, sp.fixes())
+            stage == 2 -> EqSettings(dac = s.dac).sound(extra = sp.fixes())
+            stage == 3 -> s.copy(strength = s.strength / 2, amp = 0.0).sound(extra = sp.fixes())
+            else -> s.sound(extra = sp.fixes())
+        }
     }
 
     fun addListener(l: () -> Unit) { listeners.addIfAbsent(l) }

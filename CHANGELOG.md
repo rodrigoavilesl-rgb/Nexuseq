@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.2.0 — 2026-12-25 · Puente (versionCode 12)
+- **Puente:** pantalla única con cuatro sistemas en orden (enlace, parlante, sonido, fuerza) y un solo botón que indica el paso siguiente.
+- **Encendido por etapas** (`SoundRepo.stage`): original → correcciones del parlante → preset a media fuerza → completo. Encendido y apagado se recuerdan. Apagada suena el original, igualado en volumen.
+- Barra inferior de 5 a 3 pestañas. Forja, Órgano y Parlantes pasan al **Taller**.
+- **Sonidos** abre en ocho rápidos; los 51 siguen por categoría.
+- Incluye lo de v3.1.1, que no se distribuyó.
+
 ## v3.1.1 — 2026-12-25 (versionCode 11)
 - **Prueba del ecualizador** en Nave: alterna tu sonido con uno de radio y mide la salida final (sesión 0). «Enlazado» solo indicaba que Android aceptó el efecto.
 - **Fuerza del preset** 50–200 %.

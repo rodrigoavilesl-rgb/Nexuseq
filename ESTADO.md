@@ -1,6 +1,6 @@
 # NEXUS.EQ — estado del proyecto
 
-**Versión vigente:** 3.1.1 (versionCode 11) · rama `claude/nexus-eq-v3-catedral` · app `cl.nexus.eq.v3`
+**Versión vigente:** 3.2.0 (versionCode 12) · rama `claude/nexus-eq-v3-catedral` · app `cl.nexus.eq.v3`
 **APK:** prelanzamiento `nexus-eq-v3` del repositorio. `full` ve y controla la canción (pide acceso a notificaciones); `lite` no lo pide.
 **Compilar:** cada push a la rama corre `.github/workflows/nexus-eq.yml`: pruebas, APK, emulador Android 14 y capturas.
 

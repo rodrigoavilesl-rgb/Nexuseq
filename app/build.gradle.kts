@@ -11,8 +11,8 @@ android {
         applicationId = "cl.nexus.eq.v3"
         minSdk = 28
         targetSdk = 34
-        versionCode = 11
-        versionName = "3.1.1"
+        versionCode = 12
+        versionName = "3.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Firma fija y versionada: cada APK nuevo se instala encima del anterior sin desinstalar.

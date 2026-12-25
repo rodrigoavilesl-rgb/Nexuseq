@@ -49,6 +49,7 @@ class DeviceTest {
 
     @Before fun grant() {
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) runCatching { ins.uiAutomation.grantRuntimePermission(ctx.packageName, p) }
+        ins.runOnMainSync { SoundRepo.init(ctx); SoundRepo.toStage(SoundRepo.FULL) }
     }
 
     private fun waitFor(what: String, ms: Long = 12000, ok: () -> Boolean) {
@@ -135,12 +136,19 @@ class DeviceTest {
             Thread.sleep(3500)
             assertEquals("el motor rechazó un cambio: ${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount)
             shot("1-nave-enlazada")
+            // Encendido por pasos: cada etapa cambia lo que suena.
+            sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].shutDown() }
+            Thread.sleep(1500); shot("2-puente-apagada")
+            assertTrue(SystemEqBridge.sound.bypass)
+            sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].ignite() }
+            Thread.sleep(2600); shot("2-puente-encendiendo")
+            waitFor("no terminó de encender") { SoundRepo.powered && !SystemEqBridge.sound.bypass }
+            Thread.sleep(2500); shot("2-puente-encendida")
             // Lo decisivo: ¿cambia el sonido que SALE, medido después de los efectos?
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].runCheck() }
             var res: cl.nexus.eq.system.EngineCheck.Result? = null
             waitFor("la prueba del motor no terminó", 40000) { sc.onActivity { res = ViewModelProvider(it)[EqViewModel::class.java].check.result }; res != null }
-            File(ctx.getExternalFilesDir(null), "shots/motor.txt").writeText(res.toString())
-            ins.uiAutomation.executeShellCommand("input swipe 540 1900 540 1100 700").close(); Thread.sleep(2500); shot("1-nave-prueba")
+            File(ctx.getExternalFilesDir(null), "shots/motor.txt").apply { parentFile!!.mkdirs() }.writeText(res.toString())
             assertEquals("salida real: $res", cl.nexus.eq.system.EngineCheck.Verdict.WORKS, res!!.verdict)
             val seen = ArrayList<FloatArray>()
             waitFor("el espectro no llega") { seen.add(sc.a!!.tap.levels); sc.a!!.tap.live && seen.size > 25 }
@@ -172,7 +180,7 @@ class DeviceTest {
             var p2 = 0L; sc.onActivity { p2 = vm.engine.player.currentPosition }
             assertTrue("tras cambiar DAC: $p1 → $p2", p2 > p1); assertTrue(vm.engine.hires.format.contains("→  96 kHz"))
         }
-        for ((i, n) in listOf(1 to "3-presets", 2 to "4-forja", 3 to "5-organo")) {
+        for ((i, n) in listOf(1 to "3-sonidos", 2 to "4-forja", 3 to "5-organo", 5 to "7-taller")) {
             Screen(Intent(ctx, MainActivity::class.java).putExtra("tab", i)).use { sc ->
                 sc.onActivity { a -> val vm = ViewModelProvider(a)[EqViewModel::class.java]; if (i == 3) listOf(3.0, 4.5, 2.0, -3.0, -1.5, 0.0, 1.0, 2.5, 3.5, 2.0).forEachIndexed { b, v -> vm.setBand(b, v) } }
                 Thread.sleep(3200); shot(n)

@@ -58,4 +58,13 @@ class SpeakerBookTest {
             assertTrue(p.id, EqMath.responseDb(plan.filters, 48000.0).max() + plan.inputGainDb <= 0.05)
         }
     }
+
+    @Test fun ignitionStages_addSoundInOrder() {
+        val sp = Speaker("x", "x", RouteKind.BLUETOOTH, 60.0, true, listOf(FilterSpec(FilterType.PEAKING, 900.0, -3.0, 1.5)), settings = EqSettings(base = Presets.byId("thrash")!!.filters, amp = 3.0))
+        val st = (0..4).map { SoundRepo.staged(sp, it) }
+        assertTrue(st[0].bypass && st[1].bypass); assertFalse(st[2].bypass)
+        assertEquals(3, st[2].filters.size); assertEquals(10, st[3].filters.size); assertEquals(10, st[4].filters.size)
+        assertEquals(st[4].filters[1].gainDb / 2, st[3].filters[1].gainDb, 1e-9); assertEquals(0.0, st[3].ampDb, 0.0); assertEquals(3.0, st[4].ampDb, 0.0)
+        assertTrue(SoundRepo.staged(sp, 4, bypass = true).bypass)
+    }
 }
