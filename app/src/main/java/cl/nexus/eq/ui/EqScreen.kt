@@ -318,7 +318,7 @@ private fun PresetRow(p: Preset, on: Boolean, onDelete: (() -> Unit)?, onPick: (
         Column(Modifier.weight(1f)) {
             Say(p.name, if (on) Nx.BrassHi else Nx.Bone, 18, bold = true)
             Say(p.description, Nx.Ash, 14)
-            if (p.origin.isNotEmpty()) Say("Rehecho desde ${p.origin.replace(" · ", ", ")}", Nx.Brass, 13)
+            if (p.origin.isNotEmpty() && p.filters.isNotEmpty()) Say("Rehecho desde ${p.origin.replace(" · ", ", ")}", Nx.Brass, 13)
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {

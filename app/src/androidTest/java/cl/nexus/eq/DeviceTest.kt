@@ -132,6 +132,10 @@ class DeviceTest {
             Thread.sleep(3500)
             assertEquals("el motor rechazó un cambio: ${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount)
             shot("1-nave-enlazada")
+            val tap = cl.nexus.eq.system.SpectrumTap(24)
+            sc.onActivity { tap.follow(track.audioSessionId) }
+            waitFor("el espectro no llega") { tap.live }
+            sc.onActivity { tap.release() }
         }
         ctx.startService(Intent(ctx, SystemEqService::class.java).setAction(SystemEqService.ACTION_DETACH).putExtra(SystemEqService.EXTRA_SESSION, track.audioSessionId))
         waitFor("no soltó la sesión") { SystemEqBridge.sessionCount == 0 }
@@ -141,7 +145,7 @@ class DeviceTest {
     @Test fun hiResFile_runsThroughTheDac_andScreensRender() {
         val f = File(ctx.cacheDir, "Riff de prueba.wav"); wav24(f, riff(40, 96000), 96000)
         Screen(Intent(ctx, MainActivity::class.java)).use { sc ->
-            Thread.sleep(400); shot("0-puertas")
+            for (k in 0..2) { Thread.sleep(350); shot("0-puertas-$k") }
             lateinit var vm: EqViewModel
             sc.onActivity { a -> vm = ViewModelProvider(a)[EqViewModel::class.java]; vm.selectPreset(Presets.byId("thrash")!!); vm.playFiles(listOf(Uri.fromFile(f))) }
             waitFor("no procesó audio") { vm.engine.hires.peak > 0.05f }
@@ -161,6 +165,7 @@ class DeviceTest {
             Screen(Intent(ctx, MainActivity::class.java).putExtra("tab", i)).use { sc ->
                 sc.onActivity { a -> val vm = ViewModelProvider(a)[EqViewModel::class.java]; if (i == 3) listOf(3.0, 4.5, 2.0, -3.0, -1.5, 0.0, 1.0, 2.5, 3.5, 2.0).forEachIndexed { b, v -> vm.setBand(b, v) } }
                 Thread.sleep(3200); shot(n)
+                if (i == 2) for (k in 1..2) { ins.uiAutomation.executeShellCommand("input swipe 540 1900 540 500 700").close(); Thread.sleep(2500); shot("$n-$k") }
             }
         }
     }

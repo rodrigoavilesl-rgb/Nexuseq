@@ -197,7 +197,7 @@ fun GearSlider(
         Row(verticalAlignment = Alignment.Bottom) {
             Say(label, bold = true, size = 16)
             if (hint != null) Say(hint, Nx.Ash, 14, Modifier.padding(start = 8.dp).weight(1f), lines = 1) else Spacer(Modifier.weight(1f))
-            Carved(valueText, if (value == origin) Nx.Ash else Nx.Candle, 15)
+            Say(valueText, if (value == origin) Nx.Ash else Nx.Candle, 17, bold = true, lines = 1)
         }
         Canvas(
             Modifier.fillMaxWidth().height(46.dp).pointerInput(range) {

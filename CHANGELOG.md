@@ -1,5 +1,87 @@
 # Changelog
 
+## v3.0.0 — 2026-12-25 · Catedral (versionCode 9, `cl.nexus.eq.v3`)
+
+### Corregido (causa raíz)
+- **Graves imprecisos en Spotify.** `DynamicsProcessing` se creaba con el bloque por defecto (10 ms → 512 muestras a 48 kHz: 94 Hz por bin). Las bandas graves compartían bin. Simulado sobre el algoritmo de AOSP (`DPFrequency.cpp`), el error máximo bajo 200 Hz en Bass Boost era 2,8 dB. Ahora se piden 80 ms (4096 muestras, 11,7 Hz por bin) y 96 bandas alineadas a bins: error < 0,3 dB (`BandMapperTest`).
+- **Los archivos de 24/32 bit sonaban sin ecualizar.** Con salida float, `DefaultAudioSink` omite los `AudioProcessor` propios. `HiResAudioSink` procesa antes.
+- **El ajuste se perdía al reiniciar.** Se guarda completo y el servicio lo recupera aunque la app no se abra.
+- **Amplificador saturado.** El limitador de Android mide RMS, no picos: con ganancia extra el umbral baja de −1 a −9 dB.
+
+### Nuevo
+- 51 presets rehechos con reglas verificadas por prueba; cubren los 22 nombres de Spotify.
+- Comparar con el original al mismo volumen percibido (ponderación K, BS.1770).
+- Sonoridad adaptativa según el volumen del teléfono (inspirada en ISO 226, compensación parcial).
+- Dinámica Pura / Densa / Nocturna.
+- DAC Hi-Res para archivos: 2×/4×, tres filtros de reconstrucción, válvula, escena de sala, ancho, limitador con anticipación sobremuestreado.
+- Interfaz Catedral con espectro real (permiso de micrófono opcional; no graba).
+- También se enlaza con YouTube Music, Tidal, Amazon Music, Qobuz y SoundCloud, si esas apps publican su sesión.
+
+### Migración
+- App nueva (`cl.nexus.eq.v3`) con firma fija en el repo. Hay que desinstalar la v2.x para no ecualizar dos veces. Los presets propios de la v2.x no se traspasan.
+
+### Límites
+- Spotify no entrega su audio: ahí no hay sobremuestreo, válvula ni escena de sala.
+- Las medidas del motor son sobre AOSP; un fabricante puede traer otra implementación.
+- El motor nuevo agrega cerca de 85 ms de retardo: no se nota en música, sí podría notarse en video.
+
+### Auditoría de presets (`PresetReportTest`, 48 kHz)
+
+| Preset | Categoría | Filtros | Pico (dB) | Preamp auto (dB) | 50 Hz | 1 kHz | 10 kHz |
+|---|---|---|---|---|---|---|---|
+| `plano` | Base | 0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |
+| `metal` | Metal | 5 | +3.2 | -3.2 | +2.8 | -0.9 | +1.6 |
+| `thrash` | Metal | 7 | +2.6 | -2.6 | +1.3 | +0.5 | +0.7 |
+| `death_metal` | Metal | 7 | +3.6 | -3.6 | +2.6 | +0.2 | +0.9 |
+| `black_metal` | Metal | 5 | +4.0 | -4.0 | +3.8 | +0.1 | -1.0 |
+| `doom` | Metal | 5 | +4.5 | -4.5 | +3.6 | +0.6 | -1.0 |
+| `metalcore` | Metal | 6 | +3.0 | -3.0 | +2.2 | +0.2 | +1.4 |
+| `rock` | Géneros | 4 | +3.2 | -3.2 | +2.8 | +0.0 | +1.4 |
+| `soft_rock` | Géneros | 4 | +2.0 | -2.0 | +1.9 | +0.5 | +0.5 |
+| `ska` | Géneros | 5 | +2.0 | -2.0 | +0.8 | +0.9 | +1.0 |
+| `en_vivo` | Géneros | 6 | +2.0 | -2.0 | -0.1 | +0.7 | +1.1 |
+| `pop` | Géneros | 4 | +2.0 | -2.0 | +1.8 | +0.2 | +1.0 |
+| `electronica` | Géneros | 4 | +4.4 | -4.4 | +2.9 | -0.1 | +1.6 |
+| `techno` | Géneros | 4 | +4.3 | -4.3 | +4.0 | -1.1 | +1.8 |
+| `dance` | Géneros | 4 | +4.2 | -4.2 | +3.5 | +0.2 | +1.1 |
+| `hiphop` | Géneros | 4 | +5.1 | -5.1 | +3.7 | +0.1 | +0.9 |
+| `rnb` | Géneros | 5 | +4.0 | -4.0 | +3.7 | +0.2 | +0.5 |
+| `reggae` | Géneros | 4 | +4.5 | -4.5 | +4.0 | -0.2 | +0.4 |
+| `latina` | Géneros | 4 | +3.0 | -3.0 | +2.6 | +0.0 | +1.7 |
+| `jazz` | Géneros | 4 | +1.8 | -1.8 | +1.7 | +0.1 | +0.9 |
+| `clasica` | Géneros | 3 | +1.3 | -1.3 | +1.1 | -0.1 | +0.8 |
+| `acustica` | Géneros | 5 | +1.8 | -1.8 | +1.4 | +0.2 | +1.2 |
+| `folk` | Géneros | 4 | +1.2 | -1.2 | +1.1 | +0.6 | +0.5 |
+| `piano` | Géneros | 5 | +1.7 | -1.7 | +1.1 | +0.3 | +0.8 |
+| `lounge` | Géneros | 4 | +1.5 | -1.5 | -1.3 | +1.2 | +0.2 |
+| `bass_boost` | Graves y agudos | 2 | +6.8 | -6.8 | +6.2 | -0.2 | -0.0 |
+| `bass_extremo` | Graves y agudos | 3 | +8.7 | -8.7 | +8.5 | -0.4 | -0.0 |
+| `deep` | Graves y agudos | 3 | +4.8 | -4.8 | +3.9 | -0.1 | -1.7 |
+| `bass_reducer` | Graves y agudos | 1 | +0.0 | +0.0 | -5.8 | -0.0 | -0.0 |
+| `agudos_mas` | Graves y agudos | 2 | +4.0 | -4.0 | +0.0 | +0.0 | +2.9 |
+| `agudos_menos` | Graves y agudos | 2 | +0.0 | +0.0 | -0.0 | -0.2 | -3.8 |
+| `voces` | Voz | 5 | +2.3 | -2.3 | -7.9 | +1.0 | -0.0 |
+| `podcast` | Voz | 4 | +2.3 | -2.3 | -10.7 | +0.3 | -0.3 |
+| `ruta` | Situación | 4 | +5.0 | -5.0 | +4.2 | +0.4 | +2.3 |
+| `audifonos` | Situación | 3 | +2.8 | -2.8 | +2.5 | -0.2 | -1.0 |
+| `parlante_pequeno` | Situación | 5 | +3.7 | -3.7 | -5.9 | +0.1 | +1.4 |
+| `cine` | Situación | 4 | +4.2 | -4.2 | +3.3 | +0.3 | +1.3 |
+| `nocturno` | Situación | 4 | +1.7 | -1.7 | -0.5 | +0.3 | -1.5 |
+| `loudness` | Situación | 4 | +5.5 | -5.5 | +5.0 | -0.3 | +1.8 |
+| `claridad` | Situación | 3 | +2.0 | -2.0 | -0.1 | -0.1 | +1.3 |
+| `gran_salon` | Situación | 5 | +1.9 | -1.9 | -2.9 | +0.1 | +1.3 |
+| `estudio_referencia` | Estudio | 1 | +0.0 | +0.0 | -0.2 | -0.0 | -0.0 |
+| `bbc_dip` | Estudio | 1 | +0.0 | +0.0 | -0.0 | -0.8 | -0.2 |
+| `harman_sala` | Estudio | 2 | +5.0 | -5.0 | +4.7 | -0.3 | -1.9 |
+| `harman_over_ear` | Estudio | 2 | +6.0 | -6.0 | +5.7 | -0.0 | -1.4 |
+| `harman_in_ear` | Estudio | 4 | +6.2 | -6.2 | +6.0 | -0.1 | -1.4 |
+| `mezcla_translation` | Estudio | 2 | +0.7 | -0.7 | -36.1 | +0.5 | -10.5 |
+| `master_aire` | Estudio | 3 | +2.4 | -2.4 | -0.3 | -0.1 | +0.8 |
+| `hires_aire` | Hi-Fi / Hi-Res | 2 | +3.3 | -3.3 | +0.0 | +0.0 | +1.6 |
+| `audiofilo_tilt` | Hi-Fi / Hi-Res | 2 | +1.5 | -1.5 | +1.3 | -0.0 | -1.3 |
+| `iso226_bajo_volumen` | Hi-Fi / Hi-Res | 4 | +5.7 | -5.7 | +4.9 | -0.2 | +1.1 |
+
+
 ## v2.5.0 — Fiesta: estéreo y bass boost de sistema
 - Pestaña MEZCLA: panel FIESTA con botón MODO FIESTA (preset Bass Boost, tono +3/+2, amp +4, estéreo 100 %, bass boost 60 %), slider Estéreo y slider Bass boost.
 - `SystemEqService` engancha además `Virtualizer` y `BassBoost` por sesión (opcionales; el evento de enlace informa estéreo=sí/no).
