@@ -1,6 +1,8 @@
 package cl.nexus.eq
 
 import android.Manifest
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,10 +11,12 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.audiofx.AudioEffect
 import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.util.UnstableApi
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cl.nexus.eq.presets.Presets
@@ -27,6 +31,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -45,6 +51,34 @@ class DeviceTest {
     private fun waitFor(what: String, ms: Long = 12000, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
         while (!ok()) { if (System.currentTimeMillis() > end) throw AssertionError("$what · último evento: ${SystemEqBridge.lastEvent}"); Thread.sleep(100) }
+    }
+
+    /** La nave se anima sin parar, así que nunca hay «reposo»: ActivityScenario se quedaría esperando. */
+    private inner class Screen(i: Intent) : AutoCloseable {
+        @Volatile var a: MainActivity? = null
+        private val cb = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(x: Activity) { if (x is MainActivity) a = x }
+            override fun onActivityCreated(x: Activity, b: Bundle?) = Unit
+            override fun onActivityStarted(x: Activity) = Unit
+            override fun onActivityPaused(x: Activity) = Unit
+            override fun onActivityStopped(x: Activity) = Unit
+            override fun onActivitySaveInstanceState(x: Activity, b: Bundle) = Unit
+            override fun onActivityDestroyed(x: Activity) { if (x === a) a = null }
+        }
+        init {
+            (ctx.applicationContext as Application).registerActivityLifecycleCallbacks(cb)
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            waitFor("la pantalla no abrió", 40000) { a != null }
+        }
+        fun onActivity(f: (MainActivity) -> Unit) {
+            val l = CountDownLatch(1); var err: Throwable? = null
+            Handler(Looper.getMainLooper()).post { try { f(a!!) } catch (t: Throwable) { err = t }; l.countDown() }
+            assertTrue("hilo principal bloqueado", l.await(20, TimeUnit.SECONDS)); err?.let { throw it }
+        }
+        override fun close() {
+            onActivity { it.finish() }; waitFor("no cerró") { a == null }
+            (ctx.applicationContext as Application).unregisterActivityLifecycleCallbacks(cb)
+        }
     }
 
     private fun shot(name: String) {
@@ -86,7 +120,7 @@ class DeviceTest {
         // Igual que cuando Spotify abre «Ecualizador»: la actividad recibe su sesión.
         val panel = Intent(ctx, MainActivity::class.java).setAction(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
             .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, track.audioSessionId).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, "com.spotify.music")
-        ActivityScenario.launch<MainActivity>(panel).use { sc ->
+        Screen(panel).use { sc ->
             waitFor("sin enganche") { SystemEqBridge.sessionCount == 1 }
             assertTrue("bandas ${SystemEqBridge.engineBands}", SystemEqBridge.engineBands >= 93)
             sc.onActivity { a ->
@@ -106,7 +140,7 @@ class DeviceTest {
 
     @Test fun hiResFile_runsThroughTheDac_andScreensRender() {
         val f = File(ctx.cacheDir, "Riff de prueba.wav"); wav24(f, riff(40, 96000), 96000)
-        ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { sc ->
+        Screen(Intent(ctx, MainActivity::class.java)).use { sc ->
             Thread.sleep(400); shot("0-puertas")
             lateinit var vm: EqViewModel
             sc.onActivity { a -> vm = ViewModelProvider(a)[EqViewModel::class.java]; vm.selectPreset(Presets.byId("thrash")!!); vm.playFiles(listOf(Uri.fromFile(f))) }
@@ -122,10 +156,9 @@ class DeviceTest {
             Thread.sleep(2500)
             var p2 = 0L; sc.onActivity { p2 = vm.engine.player.currentPosition }
             assertTrue("tras cambiar DAC: $p1 → $p2", p2 > p1); assertTrue(vm.engine.hires.format.contains("→  96 kHz"))
-            sc.onActivity { it.finish() }
         }
         for ((i, n) in listOf(1 to "3-presets", 2 to "4-forja", 3 to "5-organo")) {
-            ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("tab", i)).use { sc ->
+            Screen(Intent(ctx, MainActivity::class.java).putExtra("tab", i)).use { sc ->
                 sc.onActivity { a -> val vm = ViewModelProvider(a)[EqViewModel::class.java]; if (i == 3) listOf(3.0, 4.5, 2.0, -3.0, -1.5, 0.0, 1.0, 2.5, 3.5, 2.0).forEachIndexed { b, v -> vm.setBand(b, v) } }
                 Thread.sleep(3200); shot(n)
             }

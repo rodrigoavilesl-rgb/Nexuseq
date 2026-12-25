@@ -72,6 +72,7 @@ fun CathedralFacade(levels: () -> FloatArray, eqShape: FloatArray, animate: Bool
         if (!animate) { read().copyInto(smooth, 0, 0, SPECTRUM_BANDS); return@LaunchedEffect }
         var last = 0L
         while (true) withFrameNanos { t ->
+            if (t - last < 28_000_000L) return@withFrameNanos // ~30 cuadros/s: fluido y cuida la batería
             val dt = if (last == 0L) 0.016f else ((t - last) / 1e9f).coerceIn(0f, 0.1f)
             last = t
             val l = read()
