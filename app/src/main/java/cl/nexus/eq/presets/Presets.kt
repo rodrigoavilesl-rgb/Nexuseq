@@ -100,7 +100,7 @@ object Presets {
 
         // ── Graves y agudos ─────────────────────────────────────────────────
         p("bass_boost", GRAVES, "Bass Boost", "Más bajo, no más barro: compensa en 260 Hz", "Spotify · Winamp",
-            ls(95.0, 6.6), pk(260.0, -2.0, 0.9)),
+            ls(100.0, 6.8), pk(270.0, -2.2, 0.9)),
         p("bass_extremo", GRAVES, "Bass Extremo", "Sub al límite con medios limpios; baja volumen general para no saturar", "",
             ls(95.0, 7.5), pk(48.0, 1.8, 1.1), pk(290.0, -2.8, 0.8)),
         p("deep", GRAVES, "Profundo", "Graves largos y agudos suaves", "Spotify",

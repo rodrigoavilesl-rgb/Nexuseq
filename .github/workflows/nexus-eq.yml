@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publica el APK y las capturas en un prelanzamiento del repositorio
 
 jobs:
   apk:
@@ -42,3 +42,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas, path: shots, if-no-files-found: ignore }
+      - name: Publicar en el prelanzamiento nexus-eq-v3
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view nexus-eq-v3 >/dev/null 2>&1 || gh release create nexus-eq-v3 --prerelease --target "$GITHUB_SHA" --title "NEXUS.EQ v3 (compilación de prueba)" --notes "APK con firma fija y capturas del emulador."
+          mkdir -p out shots && cp app/build/outputs/apk/*/debug/*.apk out/ 2>/dev/null || true
+          cp app/build/reports/preset-table.md shots/ 2>/dev/null || true
+          tar czf out/capturas.tgz shots
+          gh release upload nexus-eq-v3 out/* --clobber
