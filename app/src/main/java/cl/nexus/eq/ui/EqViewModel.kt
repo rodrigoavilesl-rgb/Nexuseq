@@ -4,138 +4,94 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import cl.nexus.eq.autoeq.AutoEqParser
-import cl.nexus.eq.dsp.EqMath
-import cl.nexus.eq.dsp.FilterSpec
+import cl.nexus.eq.dsp.DacConfig
 import cl.nexus.eq.player.PlayerEngine
 import cl.nexus.eq.presets.CustomPresetStore
 import cl.nexus.eq.presets.KeyValueStore
 import cl.nexus.eq.presets.Preset
-import cl.nexus.eq.presets.Presets
+import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.SoundEngine
 import cl.nexus.eq.system.SystemEqBridge
+import cl.nexus.eq.system.SystemEqService
 
 @UnstableApi
 class EqViewModel(app: Application) : AndroidViewModel(app) {
     val engine = PlayerEngine(app)
-
+    private val sp = app.getSharedPreferences(SystemEqService.PREFS, Context.MODE_PRIVATE)
     private val customStore = CustomPresetStore(object : KeyValueStore {
-        private val sp = app.getSharedPreferences("nexus_eq", Context.MODE_PRIVATE)
         override fun getString(k: String) = sp.getString(k, null)
         override fun putString(k: String, v: String) = sp.edit().putString(k, v).apply()
     })
 
-    var presetId by mutableStateOf("plano"); private set
-    var baseFilters by mutableStateOf<List<FilterSpec>>(emptyList()); private set
-    val bandGains = mutableStateListOf<Double>().apply { repeat(10) { add(0.0) } }
-    var bassDb by mutableStateOf(0.0); private set
-    var midDb by mutableStateOf(0.0); private set
-    var trebleDb by mutableStateOf(0.0); private set
-    var autoPreamp by mutableStateOf(true); private set
-    var manualPreampDb by mutableStateOf(0.0); private set
-    var ampDb by mutableStateOf(0.0); private set
-    var spacePct by mutableStateOf(0); private set
-    var bassBoostPct by mutableStateOf(0); private set
-    var importMessage by mutableStateOf<String?>(null); private set
+    var s by mutableStateOf(EqSettings.fromJson(sp.getString(EqSettings.KEY, null))); private set
+    /** Mientras se mantiene presionado COMPARAR suena el original. */
+    var comparing by mutableStateOf(false); private set
+    var message by mutableStateOf<String?>(null); private set
     var customPresets by mutableStateOf(customStore.list()); private set
 
-    /** Cadena completa: filtros del preset/AutoEQ + 10 bandas, máximo [MAX_FILTERS]. */
-    fun chain(): List<FilterSpec> = buildChain(baseFilters, bandGains.toDoubleArray(), MAX_FILTERS, toneFilters(bassDb, midDb, trebleDb))
-
-    fun preampDb(): Double = if (autoPreamp) EqMath.autoPreampDb(chain(), EqMath.DEFAULT_FS) else manualPreampDb
-
-    fun totalDb(): Double = totalGainDb(preampDb(), ampDb)
-
-    fun selectPreset(p: Preset) {
-        presetId = p.id
-        baseFilters = p.filters
-        apply()
+    init {
+        engine.setDac(s.dac)
+        push()
     }
 
-    fun setBand(index: Int, value: Double) {
-        bandGains[index] = value
-        apply()
+    private fun set(n: EqSettings) {
+        s = n
+        sp.edit().putString(EqSettings.KEY, n.toJson()).apply()
+        push()
     }
 
-    fun setBass(db: Double) { bassDb = snapTone(db); apply() }
-    fun setMid(db: Double) { midDb = snapTone(db); apply() }
-    fun setTreble(db: Double) { trebleDb = snapTone(db); apply() }
-
-    fun resetTone() {
-        bassDb = 0.0; midDb = 0.0; trebleDb = 0.0
-        apply()
+    private fun push() {
+        val snd = s.sound(comparing)
+        SystemEqBridge.update(snd, s.space * 10, s.bassBoost * 10)
+        val plan = SoundEngine.plan(snd, SystemEqBridge.attenuationDb)
+        engine.hires.setChain(plan.filters, plan.inputGainDb)
     }
 
-    fun resetBands() {
-        for (i in bandGains.indices) bandGains[i] = 0.0
-        apply()
-    }
+    fun totalDb(): Double = SoundEngine.plan(s.sound(), SystemEqBridge.attenuationDb).inputGainDb
 
-    fun changeAutoPreamp(on: Boolean) {
-        autoPreamp = on
-        apply()
-    }
+    fun compare(on: Boolean) { if (comparing != on) { comparing = on; push() } }
 
-    fun setManualPreamp(db: Double) {
-        manualPreampDb = db
-        apply()
-    }
+    /** Elegir un preset parte limpio: suma cero de tono y bandas, para que suene como fue diseñado. */
+    fun selectPreset(p: Preset) = set(s.copy(presetId = p.id, presetName = p.name, base = p.filters, autoPreamp = true, bands = List(10) { 0.0 }, bass = 0.0, mid = 0.0, treble = 0.0))
 
-    fun setSpace(pct: Int) { spacePct = pct.coerceIn(0, 100); pushEffects() }
+    fun setBand(i: Int, v: Double) = set(s.copy(bands = s.bands.toMutableList().also { it[i] = snapTone(v) }))
+    fun resetBands() = set(s.copy(bands = List(10) { 0.0 }))
+    fun setBass(db: Double) = set(s.copy(bass = snapTone(db)))
+    fun setMid(db: Double) = set(s.copy(mid = snapTone(db)))
+    fun setTreble(db: Double) = set(s.copy(treble = snapTone(db)))
+    fun setAmp(db: Double) = set(s.copy(amp = snapAmp(db)))
+    fun setSpace(p: Int) = set(s.copy(space = p.coerceIn(0, 100)))
+    fun setBassBoost(p: Int) = set(s.copy(bassBoost = p.coerceIn(0, 100)))
+    fun setDynamics(d: Dynamics) = set(s.copy(dynamics = d))
+    fun setAdaptive(on: Boolean) = set(s.copy(adaptive = on))
 
-    fun setBassBoost(pct: Int) { bassBoostPct = pct.coerceIn(0, 100); pushEffects() }
-
-    private fun pushEffects() = SystemEqBridge.updateEffects(spacePct * 10, bassBoostPct * 10)
-
-    /** Un toque: graves con cuerpo, brillo, amplificador y efecto estéreo al máximo. */
-    fun partyMode() {
-        Presets.byId("bass_boost")?.let { selectPreset(it) }
-        bassDb = 3.0; trebleDb = 2.0
-        ampDb = snapAmp(4.0)
-        spacePct = 100; bassBoostPct = 60
-        pushEffects()
-        apply()
-    }
-
-    fun setAmp(db: Double) {
-        ampDb = snapAmp(db)
-        apply()
-    }
+    fun setDac(c: DacConfig) { set(s.copy(dac = c)); engine.setDac(c) }
 
     fun saveCurrentAsPreset(name: String): Boolean = try {
-        val p = customStore.save(name, chain())
+        val p = customStore.save(name, s.chain())
         customPresets = customStore.list()
-        presetId = p.id
-        baseFilters = p.filters
-        resetBandsSilently()
-        bassDb = 0.0; midDb = 0.0; trebleDb = 0.0
-        apply()
+        selectPreset(p)
         true
     } catch (e: IllegalArgumentException) {
-        importMessage = e.message
+        message = e.message
         false
     }
 
-    fun deleteCustom(id: String) {
-        customStore.delete(id)
-        customPresets = customStore.list()
-    }
+    fun deleteCustom(id: String) { customStore.delete(id); customPresets = customStore.list() }
 
     fun importAutoEq(text: String) {
         runCatching { AutoEqParser.parse(text) }
             .onSuccess { p ->
-                baseFilters = p.filters
-                presetId = "autoeq"
-                p.preampDb?.let { manualPreampDb = it; autoPreamp = false }
-                importMessage = "AutoEq importado: ${p.filters.size} filtros"
-                apply()
+                set(s.copy(presetId = "autoeq", presetName = "AutoEq", base = p.filters.take(EqSettings.MAX_FILTERS), manualPreamp = p.preampDb ?: 0.0, autoPreamp = p.preampDb == null))
+                message = "Calibración cargada: ${p.filters.size} filtros"
             }
-            .onFailure { importMessage = it.message ?: "No se pudo leer el archivo" }
+            .onFailure { message = it.message ?: "No se pudo leer el archivo" }
     }
 
     /** Reproduce una lista de archivos locales (anterior/siguiente funcionan dentro de la lista). */
@@ -147,24 +103,5 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         pl.play()
     }
 
-    private fun resetBandsSilently() {
-        for (i in bandGains.indices) bandGains[i] = 0.0
-    }
-
-    private fun apply() {
-        val chain = chain()
-        val pre = preampDb()
-        engine.eq.setChain(chain, totalGainDb(pre, ampDb))
-        SystemEqBridge.update(chain, pre, ampDb)
-    }
-
-    override fun onCleared() {
-        engine.release()
-        super.onCleared()
-    }
-
-    companion object {
-        const val MAX_FILTERS = 20
-        fun allPresets(custom: List<Preset>): List<Preset> = Presets.all + custom
-    }
+    override fun onCleared() { engine.release(); super.onCleared() }
 }

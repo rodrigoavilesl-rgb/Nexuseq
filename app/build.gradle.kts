@@ -8,11 +8,21 @@ android {
     namespace = "cl.nexus.eq"
     compileSdk = 34
     defaultConfig {
-        applicationId = "cl.nexus.eq.v2"
+        applicationId = "cl.nexus.eq.v3"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.5.0"
+        versionCode = 9
+        versionName = "3.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    // Firma fija y versionada: cada APK nuevo se instala encima del anterior sin desinstalar.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     buildFeatures {
         compose = true
@@ -50,4 +60,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core-ktx:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

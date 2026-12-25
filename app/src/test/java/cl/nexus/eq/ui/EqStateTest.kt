@@ -86,3 +86,23 @@ class ToneTest {
         assertEquals(toneFilters(3.0, 3.0, 0.0), c.subList(18, 20))
     }
 }
+
+class EqSettingsTest {
+    @Test fun roundTrip_keepsEverything() {
+        val s = EqSettings(
+            "death_metal", "Death metal", cl.nexus.eq.presets.Presets.byId("death_metal")!!.filters, List(10) { it - 4.5 }, 2.0, -1.0, 0.5, 3.0, false, -4.0, 40, 20,
+            cl.nexus.eq.system.Dynamics.DENSA, true, cl.nexus.eq.dsp.DacConfig(4, cl.nexus.eq.dsp.DacFilter.MINIMA, 0.3, 0.5, 1.2),
+        )
+        assertEquals(s, EqSettings.fromJson(s.toJson()))
+    }
+
+    @Test fun corruptOrMissing_fallsBackToDefaults() {
+        for (t in listOf(null, "", "{no", "[]", "{}")) assertEquals(EqSettings(), EqSettings.fromJson(t))
+    }
+
+    @Test fun outOfRange_isClamped() {
+        val s = EqSettings.fromJson("""{"bass":99,"amp":80,"space":900,"dynamics":"X","width":9}""")
+        assertEquals(12.0, s.bass, 0.0); assertEquals(12.0, s.amp, 0.0); assertEquals(100, s.space)
+        assertEquals(cl.nexus.eq.system.Dynamics.PURA, s.dynamics); assertEquals(2.0, s.dac.width, 0.0)
+    }
+}

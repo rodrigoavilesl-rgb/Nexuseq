@@ -18,6 +18,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.util.UnstableApi
+import android.content.pm.PackageManager
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import cl.nexus.eq.system.SpectrumTap
+import cl.nexus.eq.ui.Actions
+import cl.nexus.eq.ui.Outside
+import cl.nexus.eq.ui.SPECTRUM_BANDS
 import cl.nexus.eq.nowplaying.NowPlayingController
 import cl.nexus.eq.nowplaying.Transport
 import cl.nexus.eq.nowplaying.TransportState
@@ -41,6 +50,9 @@ class MainActivity : ComponentActivity() {
             if (text != null) vm.importAutoEq(text)
         }
     }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> hasSpectrum = ok }
+    private var hasSpectrum = false
+    private val tap = SpectrumTap(SPECTRUM_BANDS)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private fun localState(): TransportState? {
@@ -87,43 +99,52 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         handlePanelIntent(intent)
         np = NowPlayingController(this)
         if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        askSpectrumState()
+        val animate = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         setContent {
             NexusTheme {
-                var peak by remember { mutableStateOf(0f) }
-                var format by remember { mutableStateOf("—") }
-                var state by remember { mutableStateOf<TransportState?>(null) }
-                var useExternal by remember { mutableStateOf(false) }
-                var hasAccess by remember { mutableStateOf(false) }
-                var links by remember { mutableStateOf(0) }
-                var diag by remember { mutableStateOf("") }
+                var out by remember { mutableStateOf(Outside()) }
                 LaunchedEffect(Unit) {
-                    while (true) {
-                        peak = vm.engine.eq.peakMeter
-                        format = vm.engine.eq.format
-                        hasAccess = if (BuildConfig.NOW_PLAYING) np.hasAccess() else true
-                        links = SystemEqBridge.sessionCount
-                        diag = SystemEqBridge.lastEvent
-                        val ext = if (BuildConfig.NOW_PLAYING) np.poll() else null
-                        val local = localState()
-                        // La fuente externa manda si suena, o si no hay archivo local reproduciéndose.
-                        useExternal = ext != null && (ext.playing || local?.playing != true)
-                        state = if (useExternal) ext else local
-                        delay(500)
+                    repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (true) {
+                            val ext = if (BuildConfig.NOW_PLAYING) np.poll() else null
+                            val local = localState()
+                            // La fuente externa manda si suena, o si no hay archivo propio reproduciéndose.
+                            val external = ext != null && (ext.playing || local?.playing != true)
+                            val track = if (external) ext else local
+                            if (hasSpectrum) tap.follow(if (local?.playing == true) vm.engine.player.audioSessionId else SystemEqBridge.activeSession)
+                            out = Outside(
+                                links = SystemEqBridge.sessionCount, engineBands = SystemEqBridge.engineBands, attenuationDb = SystemEqBridge.attenuationDb,
+                                event = SystemEqBridge.lastEvent, format = vm.engine.hires.format,
+                                hasNotifAccess = !BuildConfig.NOW_PLAYING || np.hasAccess(), hasSpectrum = hasSpectrum,
+                                track = track, transport = if (track == null) null else if (external) np.transport() else localTransport(),
+                            )
+                            delay(500)
+                        }
                     }
                 }
                 EqScreen(
-                    vm, peak, format, state,
-                    transport = if (state == null) null else if (useExternal) np.transport() else localTransport(),
-                    hasAccess = hasAccess, links = links, diag = diag,
-                    onOpenBattery = { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
-                    onOpenAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                    onOpenAudio = { pickAudio.launch(arrayOf("audio/*")) },
-                    onOpenAutoEq = { pickText.launch(arrayOf("text/*", "application/octet-stream")) },
+                    vm, out, levels = { tap.levels }, animate = animate, startTab = intent.getIntExtra("tab", 0),
+                    act = Actions(
+                        openAudio = { pickAudio.launch(arrayOf("audio/*")) },
+                        openAutoEq = { pickText.launch(arrayOf("text/*", "application/octet-stream")) },
+                        battery = { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+                        notifAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                        wakeSpectrum = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
+                        openSpotify = { packageManager.getLaunchIntentForPackage("com.spotify.music")?.let { startActivity(it) } },
+                    ),
                 )
             }
         }
     }
+
+    private fun askSpectrumState() {
+        hasSpectrum = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    override fun onStop() { super.onStop(); tap.release(); vm.compare(false) }
 }

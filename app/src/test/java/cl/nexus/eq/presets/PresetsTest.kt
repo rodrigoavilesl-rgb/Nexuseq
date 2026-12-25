@@ -12,9 +12,27 @@ class PresetsTest {
     private fun resp(id: String, f: Double, fs: Double = 48000.0) =
         EqMath.responseDb(Presets.byId(id)!!.filters, fs, doubleArrayOf(f))[0]
 
-    @Test fun thirtyPresetsWithUniqueIds() {
-        assertEquals(30, Presets.all.size)
-        assertEquals(30, Presets.all.map { it.id }.toSet().size)
+    @Test fun fiftyOnePresetsWithUniqueIds() {
+        assertEquals(51, Presets.all.size)
+        assertEquals(51, Presets.all.map { it.id }.toSet().size)
+    }
+
+    /** Reglas de diseño declaradas en Presets. */
+    @Test fun designRules_hold() {
+        val grid = EqMath.logGrid(1024, 20.0, 20000.0)
+        for (p in Presets.all) {
+            val r = EqMath.responseDb(p.filters, 48000.0, grid)
+            assertTrue("${p.id} pico ${r.max()}", r.max() <= if (p.id == "bass_extremo") 9.0 else 7.0)
+            if (resp(p.id, 50.0) >= 4.0) assertTrue("${p.id} barro ${resp(p.id, 300.0)}", resp(p.id, 300.0) <= 0.5)
+            for (i in grid.indices) if (grid[i] in 2500.0..5000.0) assertTrue("${p.id} áspero", r[i] <= 3.0)
+        }
+    }
+
+    @Test fun allSpotifyNamesAreCovered() {
+        val ids = listOf("acustica", "bass_boost", "bass_reducer", "clasica", "dance", "deep", "electronica", "plano", "hiphop", "jazz", "latina",
+            "loudness", "lounge", "piano", "pop", "rnb", "rock", "parlante_pequeno", "podcast", "agudos_mas", "agudos_menos", "voces")
+        assertEquals(22, ids.size)
+        for (i in ids) assertTrue(i, Presets.byId(i)!!.origin.contains("Spotify"))
     }
 
     @Test fun everyPresetFitsInTwentyFilters_andHasText() {

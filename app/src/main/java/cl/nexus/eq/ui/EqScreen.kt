@@ -1,34 +1,43 @@
 package cl.nexus.eq.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,373 +47,420 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import cl.nexus.eq.BuildConfig
+import cl.nexus.eq.dsp.DacFilter
 import cl.nexus.eq.dsp.EqMath
+import cl.nexus.eq.dsp.FilterSpec
 import cl.nexus.eq.nowplaying.Transport
 import cl.nexus.eq.nowplaying.TransportState
 import cl.nexus.eq.nowplaying.formatTime
 import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.presets.Presets
+import cl.nexus.eq.system.Dynamics
+import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.log10
 import kotlin.math.roundToInt
 
-/** Curva de respuesta con trazo de fuego, halo y relleno. */
-@Composable
-private fun CurveMini(vm: EqViewModel) {
-    val freqs = remember { EqMath.logGrid(160, 20.0, 20000.0) }
-    val resp = EqMath.responseDb(vm.chain(), EqMath.DEFAULT_FS, freqs)
-    Canvas(Modifier.fillMaxWidth().height(86.dp)) {
-        val range = 15.0
-        fun y(db: Double) = (size.height / 2 - (db.coerceIn(-range, range) / range) * (size.height / 2)).toFloat()
-        for (db in listOf(-12, -6, 0, 6, 12)) {
-            drawLine(if (db == 0) Nx.SteelHi else Nx.SteelLo, Offset(0f, y(db.toDouble())), Offset(size.width, y(db.toDouble())), if (db == 0) 1.5f else 1f)
-        }
-        val line = Path()
-        val fill = Path()
-        resp.forEachIndexed { i, db ->
-            val x = size.width * i / (resp.size - 1)
-            if (i == 0) { line.moveTo(x, y(db)); fill.moveTo(x, y(0.0)); fill.lineTo(x, y(db)) } else { line.lineTo(x, y(db)); fill.lineTo(x, y(db)) }
-        }
-        fill.lineTo(size.width, y(0.0)); fill.close()
-        drawPath(fill, Brush.verticalGradient(listOf(Nx.Orange.copy(alpha = 0.35f), Color.Transparent)))
-        drawPath(line, Nx.Orange.copy(alpha = 0.30f), style = Stroke(width = 9f))
-        drawPath(line, Nx.Fire, style = Stroke(width = 3.5f))
-    }
-}
+/** Lo que la pantalla necesita saber del exterior, refrescado por MainActivity. */
+data class Outside(
+    val links: Int = 0, val engineBands: Int = 0, val attenuationDb: Double = 0.0, val event: String = "",
+    val format: String = "—", val hasNotifAccess: Boolean = true, val hasSpectrum: Boolean = false,
+    val track: TransportState? = null, val transport: Transport? = null,
+)
 
-@Composable
-private fun Header(vm: EqViewModel, links: Int, hasSignal: Boolean) {
-    Panel(null, Modifier.statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FlameLogo(34.dp)
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    MetalText("NEXUS", 22)
-                    FireText(".EQ", 22)
-                }
-                Mono("v" + cl.nexus.eq.BuildConfig.VERSION_NAME + if (cl.nexus.eq.BuildConfig.NOW_PLAYING) "" else " · lite")
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Mono(if (links > 0) "SPOTIFY ENLAZADO" else "EN ESPERA", if (links > 0) Nx.Calypso else Nx.Yellow, 10)
-                    Led(if (links > 0) Nx.Calypso else Nx.Yellow, on = links > 0 || hasSignal, size = 7.dp)
-                }
-                val total = vm.totalDb()
-                Text("${fmt(total)} dB", color = if (total > 6) Nx.Yellow else Nx.Text, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                Mono("GANANCIA TOTAL", Nx.Muted, 9)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        CurveMini(vm)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (l in listOf("20", "100", "1k", "10k", "20k")) Mono(l, Nx.Muted, 9)
-        }
-    }
-}
+class Actions(
+    val openAudio: () -> Unit, val openAutoEq: () -> Unit, val battery: () -> Unit, val notifAccess: () -> Unit, val wakeSpectrum: () -> Unit, val openSpotify: () -> Unit,
+)
 
-private val TABS = listOf("AHORA", "PRESETS", "MEZCLA", "BANDAS")
-
-@Composable
-private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Nx.PanelTop, Nx.Bg))).navigationBarsPadding(),
-    ) {
-        TABS.forEachIndexed { i, t ->
-            val on = i == selected
-            Column(
-                Modifier.weight(1f).clickable { onSelect(i) }.padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) Nx.Fire else Brush.horizontalGradient(listOf(Nx.SteelLo, Nx.SteelLo))))
-                Spacer(Modifier.height(10.dp))
-                Text(t, color = if (on) Nx.Yellow else Nx.Muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Black else FontWeight.Medium, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-    }
-}
-
-@Composable
-fun PresetsTab(vm: EqViewModel) {
-    val custom = vm.customPresets
-    val categories = Presets.all.map { it.category }.distinct() + if (custom.isNotEmpty()) listOf("Mis presets") else emptyList()
-    var selected by remember { mutableStateOf(Presets.all.firstOrNull { it.id == vm.presetId }?.category ?: categories.first()) }
-    var saving by remember { mutableStateOf(false) }
-    Panel("PRESETS · ${Presets.all.size} DE FÁBRICA") {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (c in categories) Chip(c, c == selected) { selected = c }
-        }
-        Spacer(Modifier.height(10.dp))
-        val list: List<Preset> = if (selected == "Mis presets") custom else Presets.all.filter { it.category == selected }
-        for (p in list) {
-            val on = p.id == vm.presetId
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                    .background(if (on) Brush.horizontalGradient(listOf(Nx.Red.copy(alpha = 0.35f), Nx.Orange.copy(alpha = 0.10f))) else Brush.verticalGradient(listOf(Nx.PanelTop, Nx.PanelBottom)), Nx.Shape)
-                    .clickable { vm.selectPreset(p) }.padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.width(3.dp).height(30.dp).background(if (on) Nx.FireV else Brush.verticalGradient(listOf(Nx.SteelLo, Nx.SteelLo))))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(p.name, color = if (on) Nx.Yellow else Nx.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(p.description, color = Nx.Muted, fontSize = 11.sp)
-                }
-                if (selected == "Mis presets") TextButton(onClick = { vm.deleteCustom(p.id) }) { Text("BORRAR", color = Nx.Red, fontSize = 11.sp) }
-                else if (on) { Led(Nx.Orange, size = 7.dp) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        MetalButton("GUARDAR CURVA ACTUAL COMO PRESET", { saving = true }, Modifier.fillMaxWidth(), accent = Nx.Calypso)
-    }
-    if (saving) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { saving = false },
-            title = { Text("Nombre del preset") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { if (vm.saveCurrentAsPreset(name)) { saving = false; selected = "Mis presets" } }) { Text("GUARDAR") } },
-            dismissButton = { TextButton(onClick = { saving = false }) { Text("CANCELAR") } },
-        )
-    }
-}
-
-@Composable
-fun ToneCard(vm: EqViewModel) {
-    Panel("TONO RÁPIDO · GRAVES, MEDIOS, AGUDOS") {
-        @Composable
-        fun row(label: String, hint: String, value: Double, onChange: (Double) -> Unit) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(92.dp)) {
-                    Text(label, color = Nx.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(hint, color = Nx.Muted, fontSize = 9.sp)
-                }
-                Slider(
-                    value = value.toFloat(), onValueChange = { onChange(it.toDouble()) },
-                    valueRange = -12f..12f, steps = 47, modifier = Modifier.weight(1f), colors = fireSliderColors(),
-                )
-                Text(fmt(value), color = if (value == 0.0) Nx.Muted else Nx.Yellow, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(48.dp))
-            }
-        }
-        row("Graves", "bombo, bajo", vm.bassDb) { vm.setBass(it) }
-        row("Medios", "voces, guitarras", vm.midDb) { vm.setMid(it) }
-        row("Agudos", "brillo, platillos", vm.trebleDb) { vm.setTreble(it) }
-        Spacer(Modifier.height(4.dp))
-        MetalButton("RESTABLECER TONO", { vm.resetTone() }, accent = Nx.Calypso)
-    }
-}
-
-@Composable
-fun SpaceCard(vm: EqViewModel) {
-    Panel("FIESTA · ESTÉREO Y GRAVES") {
-        MetalButton("MODO FIESTA", { vm.partyMode() }, Modifier.fillMaxWidth(), primary = true)
-        Spacer(Modifier.height(8.dp))
-        @Composable
-        fun row(label: String, hint: String, v: Int, onChange: (Int) -> Unit) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(92.dp)) {
-                    Text(label, color = Nx.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(hint, color = Nx.Muted, fontSize = 9.sp)
-                }
-                Slider(value = v.toFloat(), onValueChange = { onChange(it.roundToInt()) }, valueRange = 0f..100f, modifier = Modifier.weight(1f), colors = fireSliderColors())
-                Text("$v%", color = if (v == 0) Nx.Muted else Nx.Yellow, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(48.dp))
-            }
-        }
-        row("Estéreo", "amplitud (Spotify)", vm.spacePct) { vm.setSpace(it) }
-        row("Bass boost", "graves profundos", vm.bassBoostPct) { vm.setBassBoost(it) }
-        Mono("Depende del celular: si el último evento (pestaña AHORA) dice estéreo=no, tu equipo no lo ofrece para Bluetooth.", Nx.Muted, 10)
-    }
-}
-
-@Composable
-fun AmpCard(vm: EqViewModel, peak: Float) {
-    Panel("AMPLIFICADOR") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FireText("${fmt(vm.ampDb)} dB", 32)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text("Ganancia total ${fmt(vm.totalDb())} dB", color = Nx.Text, fontSize = 12.sp)
-                Mono("preamp ${fmt(vm.preampDb())} + amp ${fmt(vm.ampDb)}")
-            }
-        }
-        Slider(
-            value = vm.ampDb.toFloat(), onValueChange = { vm.setAmp(it.toDouble()) },
-            valueRange = 0f..MAX_AMP_DB.toFloat(), steps = 23, colors = fireSliderColors(),
-        )
-        val dbfs = if (peak > 1e-5f) 20 * log10(peak.toDouble()) else -90.0
-        val limiting = meterZone(dbfs) == MeterZone.HOT
-        SegmentMeter(dbfs)
-        Spacer(Modifier.height(4.dp))
-        Mono(
-            "PICO (REPRODUCTOR DE ARCHIVOS) ${"%.1f".format(dbfs)} dBFS" + if (limiting) " · LIMITADOR ACTUANDO" else "",
-            if (limiting) Nx.Red else Nx.Muted,
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Preamp automático", color = Nx.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Switch(
-                checked = vm.autoPreamp, onCheckedChange = { vm.changeAutoPreamp(it) },
-                colors = SwitchDefaults.colors(checkedTrackColor = Nx.Orange, checkedThumbColor = Nx.Yellow, uncheckedTrackColor = Nx.SteelLo, uncheckedThumbColor = Nx.SteelHi, uncheckedBorderColor = Nx.SteelHi),
-            )
-        }
-        if (!vm.autoPreamp) {
-            Text("Preamp manual ${fmt(vm.manualPreampDb)} dB", color = Nx.Muted, fontSize = 11.sp)
-            Slider(value = vm.manualPreampDb.toFloat(), onValueChange = { vm.setManualPreamp(it.toDouble()) }, valueRange = -12f..12f, colors = fireSliderColors())
-        }
-    }
-}
-
-/**
- * Fader vertical ±12 dB (paso 0.5 dB). Solo se agarra cerca del pulgar: el resto del área
- * no consume el gesto, así la pantalla se puede desplazar sin mover las bandas por accidente.
- */
-@Composable
-private fun VerticalFader(value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
-    val current by rememberUpdatedState(value)
-    Canvas(
-        modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val h = size.height.toFloat()
-                val thumbY = ((12 - current) / 24 * h).toFloat()
-                if (abs(down.position.y - thumbY) > 44.dp.toPx()) return@awaitEachGesture
-                down.consume()
-                drag(down.id) { change ->
-                    change.consume()
-                    onChange(fromY(change.position.y, h))
-                }
-            }
-        },
-    ) {
-        val cx = size.width / 2
-        drawLine(Nx.SteelLo, Offset(cx, 0f), Offset(cx, size.height), 6f)
-        drawLine(Nx.SteelHi, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1f)
-        val ty = ((12 - value) / 24 * size.height).toFloat()
-        if (abs(value) >= 0.05) {
-            drawLine(Brush.verticalGradient(listOf(Nx.Yellow, Nx.Red), startY = minOf(ty, size.height / 2), endY = maxOf(ty, size.height / 2)), Offset(cx, size.height / 2), Offset(cx, ty), 7f)
-        }
-        drawCircle(Brush.radialGradient(listOf(Nx.Orange.copy(alpha = 0.5f), Color.Transparent), Offset(cx, ty), 26f), 26f, Offset(cx, ty))
-        drawCircle(Nx.Metal, 13f, Offset(cx, ty))
-        drawCircle(if (abs(value) < 0.05) Nx.Calypso else Nx.Orange, 5f, Offset(cx, ty))
-    }
-}
-
-private fun fromY(y: Float, h: Float): Double {
-    val v = 12.0 - (y / h).coerceIn(0f, 1f) * 24.0
-    return (v * 2).roundToInt() / 2.0
-}
-
-@Composable
-fun BandsCard(vm: EqViewModel) {
-    Panel("ECUALIZADOR AVANZADO · 10 BANDAS") {
-        Text("Opcional: para ajuste fino. Con Graves/Medios/Agudos y un preset normalmente basta.", color = Nx.Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            EqMath.TEN_BANDS.forEachIndexed { i, f ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                    Mono(fmt(vm.bandGains[i]), Nx.Muted, 9)
-                    VerticalFader(vm.bandGains[i], { vm.setBand(i, it) }, Modifier.fillMaxWidth().height(180.dp))
-                    Mono(if (f >= 1000) "${(f / 1000).toInt()}k" else "${f.toInt()}", Nx.Muted, 10)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        MetalButton("RESTABLECER BANDAS", { vm.resetBands() }, accent = Nx.Calypso)
-        Mono("Arrastra desde el punto del fader.", Nx.Muted, 10, Modifier.padding(top = 4.dp))
-    }
-}
-
-@Composable
-fun NowPlayingCard(state: TransportState?, transport: Transport?, format: String) {
-    Panel("AHORA SUENA") {
-        if (state != null && transport != null) {
-            Mono(state.source.uppercase(), Nx.Calypso, 10)
-            Text(state.title, color = Nx.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (state.artist.isNotBlank()) Text(state.artist, color = Nx.Muted, fontSize = 12.sp, maxLines = 1)
-            var drag by remember { mutableStateOf<Float?>(null) }
-            val dur = state.durationMs.coerceAtLeast(1L).toFloat()
-            Slider(
-                value = (drag ?: state.positionMs.toFloat()).coerceIn(0f, dur),
-                onValueChange = { drag = it },
-                onValueChangeFinished = { drag?.let { transport.onSeek(it.toLong()) }; drag = null },
-                valueRange = 0f..dur, enabled = state.durationMs > 0, colors = fireSliderColors(),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Mono(formatTime((drag ?: state.positionMs.toFloat()).toLong()))
-                Mono(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--")
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetalButton("◀◀", transport.onPrev, Modifier.weight(1f))
-                MetalButton(if (state.playing) "PAUSA" else "PLAY", transport.onPlayPause, Modifier.weight(2f), primary = true)
-                MetalButton("▶▶", transport.onNext, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(6.dp))
-            Mono(format, Nx.Calypso, 10)
-        } else {
-            Text("Nada reproduciéndose", color = Nx.Muted, fontSize = 14.sp)
-            Mono("Pon música en Spotify o abre un archivo.", Nx.Muted, 10)
-        }
-    }
-}
+private enum class Tab(val label: String) { NAVE("Nave"), PRESETS("Presets"), FORJA("Forja"), ORGANO("Órgano") }
 
 @UnstableApi
 @Composable
-fun EqScreen(
-    vm: EqViewModel, peak: Float, format: String,
-    state: TransportState?, transport: Transport?, hasAccess: Boolean, links: Int, diag: String, onOpenBattery: () -> Unit,
-    onOpenAccess: () -> Unit, onOpenAudio: () -> Unit, onOpenAutoEq: () -> Unit,
-) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    val signal = peak > 1e-5f
-    Column(Modifier.fillMaxSize().metalBackground()) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) { Header(vm, links, signal) }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            when (tab) {
-                0 -> {
-                    NowPlayingCard(state, transport, format)
-                    if (!hasAccess) MetalButton("ABRIR ACCESO A NOTIFICACIONES", onOpenAccess, Modifier.fillMaxWidth(), accent = Nx.Yellow)
-                    Panel("ENLACE · ARCHIVOS · AUTOEQ") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Led(if (links > 0) Nx.Calypso else Nx.Yellow, on = true, size = 8.dp)
-                            Spacer(Modifier.width(4.dp))
-                            Mono(
-                                "SPOTIFY: " + if (links > 0) "$links sesión(es) enganchada(s)" else "en espera (reproduce algo en Spotify)",
-                                if (links > 0) Nx.Calypso else Nx.Muted, 11,
-                            )
+fun EqScreen(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act: Actions, animate: Boolean = true, showGates: Boolean = true, startTab: Int = 0) {
+    var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    val gates = remember { Animatable(if (showGates && animate) 0f else 1f) }
+    LaunchedEffect(Unit) { if (gates.value < 1f) { delay(650); gates.animateTo(1f, tween(1150, easing = FastOutSlowInEasing)) } }
+    Box(Modifier.fillMaxSize().crypt()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.weight(1f)) {
+                when (Tab.entries[tab]) {
+                    Tab.NAVE -> NaveTab(vm, out, levels, act, animate) { tab = 1 }
+                    Tab.PRESETS -> PresetsTab(vm, act)
+                    Tab.FORJA -> ForjaTab(vm, out)
+                    Tab.ORGANO -> OrganoTab(vm)
+                }
+            }
+            TabRail(tab) { tab = it }
+        }
+        if (gates.value < 1f) IronGates({ gates.value }, Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } })
+    }
+}
+
+@Composable
+private fun TabRail(sel: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Nx.IronHi, Nx.IronLo))).background(Nx.Grain)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Nx.BrassEdge))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            for (t in Tab.entries) {
+                val on = t.ordinal == sel
+                Column(
+                    Modifier.weight(1f).selectable(on, role = Role.Tab) { onSelect(t.ordinal) }.padding(top = 8.dp, bottom = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Canvas(Modifier.size(30.dp)) { sigil(t, if (on) Nx.Candle else Nx.Ash, on) }
+                    Say(t.label, if (on) Nx.Candle else Nx.Ash, 14, bold = on, lines = 1)
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.sigil(t: Tab, c: Color, on: Boolean) {
+    val w = size.width; val st = Stroke(2.dp.toPx())
+    if (on) drawCircle(Brush.radialGradient(listOf(Nx.Ember.copy(alpha = 0.5f), Color.Transparent), center, w * 0.75f), w * 0.75f)
+    when (t) {
+        Tab.NAVE -> { drawPath(archPath(Rect(w * .2f, w * .06f, w * .8f, w * .94f)), c, style = st); drawCircle(c, w * .13f, Offset(w / 2, w * .46f), style = st) }
+        Tab.PRESETS -> { drawRect(c, Offset(w * .16f, w * .14f), Size(w * .68f, w * .72f), style = st); drawLine(c, Offset(w * .5f, w * .14f), Offset(w * .5f, w * .86f), st.width); for (y in listOf(.36f, .52f)) { drawLine(c, Offset(w * .26f, w * y), Offset(w * .41f, w * y), st.width); drawLine(c, Offset(w * .59f, w * y), Offset(w * .74f, w * y), st.width) } }
+        Tab.FORJA -> { gear(center, w * .42f, 9, 0f, c, st.width); drawCircle(c, w * .13f, center, style = st) }
+        Tab.ORGANO -> for ((i, y) in listOf(.44f, .24f, .08f, .24f, .44f).withIndex()) { val x = w * (.12f + i * .19f); drawLine(c, Offset(x, w * y), Offset(x, w * .92f), 3.2.dp.toPx()) }
+    }
+}
+
+// ── Nave ────────────────────────────────────────────────────────────────────
+
+private val shapeFreqs = EqMath.logGrid(SPECTRUM_BANDS, 45.0, 15000.0)
+
+@Composable
+private fun NaveTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, act: Actions, animate: Boolean, goPresets: () -> Unit) {
+    val chain = remember(vm.s) { vm.s.chain() }
+    val shape = remember(chain) { EqMath.responseDb(chain, EqMath.DEFAULT_FS, shapeFreqs).let { r -> FloatArray(r.size) { ((r[it] + 12) / 24).coerceIn(0.0, 1.0).toFloat() } } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val hero = (maxHeight * 0.50f).coerceIn(250.dp, 460.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Gothic("Nexus", 34, Modifier.weight(1f))
+                LinkSeal(out)
+            }
+            Box {
+                CathedralFacade(levels, shape, animate, Modifier.fillMaxWidth().height(hero).semantics { contentDescription = "Vitral que muestra el espectro de la música" })
+            }
+            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().ironPlate()) {
+                    Row(Modifier.fillMaxWidth().clickable(onClick = goPresets).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Say("Preset activo", Nx.Ash, 14)
+                            Gothic(vm.s.presetName, 32)
                         }
-                        Mono("Último evento: $diag", Nx.Muted, 10, Modifier.padding(top = 4.dp))
-                        Mono("Spotify › Configuración › Calidad del audio › Ecualizador › NEXUS.EQ", Nx.Muted, 10, Modifier.padding(top = 4.dp, bottom = 10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetalButton("ABRIR AUDIOS", onOpenAudio, Modifier.weight(1f), primary = true)
-                            MetalButton("IMPORTAR AUTOEQ", onOpenAutoEq, Modifier.weight(1f), accent = Nx.Calypso)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        MetalButton("QUITAR RESTRICCIÓN DE BATERÍA", onOpenBattery, Modifier.fillMaxWidth(), accent = Nx.Yellow)
-                        vm.importMessage?.let { Mono(it, Nx.Yellow, 11, Modifier.padding(top = 6.dp)) }
+                        CurveEtch(remember(chain) { EqMath.responseDb(chain, EqMath.DEFAULT_FS, etchFreqs) }, true, Modifier.width(104.dp).height(48.dp))
+                    }
+                    CompareBar(vm)
+                }
+                TrackPlate(out, act)
+                if (!out.hasSpectrum) Plate("El vitral está apagado", note = "Android pide el permiso de micrófono para leer el espectro de otra app. NEXUS.EQ no graba ni usa el micrófono.") {
+                    ForgeButton("Encender el vitral", act.wakeSpectrum, Modifier.fillMaxWidth(), Face.BRASS)
+                }
+                if (out.links == 0) LinkPlate(out, act)
+                Plate("Tus archivos", note = "FLAC, WAV o MP3 pasan por el DAC Hi-Res de la Forja.") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ForgeButton("Abrir música", act.openAudio, Modifier.weight(1f))
+                        ForgeButton("Cargar AutoEq", act.openAutoEq, Modifier.weight(1f))
+                    }
+                    vm.message?.let { Say(it, Nx.Candle, 14, Modifier.padding(top = 10.dp)) }
+                    if (out.format != "—") Say("Cadena: ${out.format}", Nx.Ash, 14, Modifier.padding(top = 10.dp))
+                }
+                Say("NEXUS.EQ ${BuildConfig.VERSION_NAME}${if (BuildConfig.NOW_PLAYING) "" else " lite"} · ${out.event}", Nx.Ash, 13, Modifier.padding(horizontal = 6.dp).padding(bottom = 16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkSeal(out: Outside) {
+    val on = out.links > 0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(horizontalAlignment = Alignment.End) {
+            Say(if (on) "Enlazado" else "Sin enlace", if (on) Nx.GlassGreen else Nx.Candle, 15, bold = true)
+            Say(if (on) "${out.engineBands} bandas" else "Esperando música", Nx.Ash, 13)
+        }
+        Spacer(Modifier.width(8.dp))
+        Canvas(Modifier.size(26.dp)) {
+            val c = if (on) Nx.GlassGreen else Nx.Candle
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.6f), Color.Transparent)), size.minDimension / 2)
+            gear(center, size.minDimension * 0.36f, 8, 0f, Nx.Brass); drawCircle(c, size.minDimension * 0.19f)
+        }
+    }
+}
+
+/** Mantener presionado: suena el original al mismo volumen percibido. */
+@Composable
+private fun CompareBar(vm: EqViewModel) {
+    val haptic = LocalHapticFeedback.current
+    val on = vm.comparing
+    Box(
+        Modifier.fillMaxWidth().height(52.dp)
+            .background(if (on) Nx.WaxFace else Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.15f))))
+            .semantics { role = Role.Button; contentDescription = "Comparar con el original"; onClick("alternar") { vm.compare(!vm.comparing); true } }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(); vm.compare(true); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    try { waitForUpOrCancellation() } finally { vm.compare(false) }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Say(if (on) "Suena el original, al mismo volumen" else "Mantén presionado para oír el original", if (on) Color.White else Nx.Bone, 15, bold = true) }
+}
+
+@Composable
+private fun TrackPlate(out: Outside, act: Actions) {
+    val st = out.track; val tr = out.transport
+    if (st == null || tr == null) {
+        if (!out.hasNotifAccess) Plate("Ver y controlar la canción", note = "Necesita el acceso a notificaciones. El ecualizador funciona igual sin él.") { ForgeButton("Dar acceso", act.notifAccess, Modifier.fillMaxWidth()) }
+        return
+    }
+    Plate(null) {
+        Say(st.title, size = 20, bold = true, lines = 1)
+        Say(listOf(st.artist, st.source).filter { it.isNotBlank() }.joinToString(" · "), Nx.Ash, 15, lines = 1)
+        Spacer(Modifier.height(8.dp))
+        var drag by remember { mutableStateOf<Float?>(null) }
+        val dur = st.durationMs.coerceAtLeast(1L).toFloat()
+        val pos = (drag ?: st.positionMs.toFloat()).coerceIn(0f, dur)
+        GearSlider(formatTime(pos.toLong()), if (st.durationMs > 0) formatTime(st.durationMs) else "--:--", pos, 0f..dur, { drag = it }, onDone = { drag?.let { tr.onSeek(it.toLong()) }; drag = null })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ForgeButton("Anterior", tr.onPrev, Modifier.weight(1f))
+            ForgeButton(if (st.playing) "Pausa" else "Tocar", tr.onPlayPause, Modifier.weight(1.2f), Face.BRASS)
+            ForgeButton("Siguiente", tr.onNext, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LinkPlate(out: Outside, act: Actions) = Plate("Enlaza Spotify") {
+    for ((i, t) in listOf("Abre Spotify y pon una canción.", "Entra a Configuración, Calidad del audio, Ecualizador.", "Elige NEXUS.EQ. El sello de arriba pasa a verde.").withIndex()) {
+        Row(Modifier.padding(bottom = 8.dp)) { Carved("${i + 1}", Nx.Candle, 17, Modifier.width(26.dp)); Say(t, size = 16) }
+    }
+    Spacer(Modifier.height(4.dp))
+    ForgeButton("Abrir Spotify", act.openSpotify, Modifier.fillMaxWidth(), Face.BRASS)
+    Spacer(Modifier.height(8.dp))
+    ForgeButton("Se corta solo: quitar límite de batería", act.battery, Modifier.fillMaxWidth())
+}
+
+// ── Presets ─────────────────────────────────────────────────────────────────
+
+private val etchFreqs = EqMath.logGrid(48, 30.0, 16000.0)
+private const val MINE = "Míos"
+
+@Composable
+private fun PresetsTab(vm: EqViewModel, act: Actions) {
+    val haptic = LocalHapticFeedback.current
+    var cat by rememberSaveable { mutableStateOf(Presets.byId(vm.s.presetId)?.category?.takeIf { it != Presets.BASE } ?: Presets.METAL) }
+    var saving by remember { mutableStateOf(false) }
+    val list = if (cat == MINE) vm.customPresets else listOfNotNull(Presets.byId("plano")) + Presets.all.filter { it.category == cat }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Gothic("Presets", 34, Modifier.weight(1f))
+            ForgeButton("Guardar el mío", { saving = true })
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in Presets.categories.filter { it != Presets.BASE } + MINE) {
+                val on = c == cat
+                Box(
+                    Modifier.height(48.dp).clip(Nx.CutSm).background(if (on) Nx.WaxFace else Brush.verticalGradient(listOf(Nx.IronHi, Nx.IronLo)))
+                        .border(1.dp, if (on) Nx.BloodHi else Nx.BrassLo, Nx.CutSm).selectable(on, role = Role.Tab) { cat = c }.padding(horizontal = 15.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Say(c, if (on) Color.White else Nx.Bone, 15, bold = on, lines = 1) }
+            }
+        }
+        if (list.isEmpty()) Say("Todavía no guardas ninguno. Ajusta la Forja o el Órgano y toca «Guardar el mío».", Nx.Ash, 16, Modifier.padding(24.dp))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list, key = { it.id }) { p ->
+                PresetRow(p, p.id == vm.s.presetId, if (cat == MINE) ({ vm.deleteCustom(p.id) }) else null) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.selectPreset(p)
+                }
+            }
+        }
+    }
+    if (saving) SaveDialog(vm, { saving = false }) { saving = false; cat = MINE }
+}
+
+@Composable
+private fun PresetRow(p: Preset, on: Boolean, onDelete: (() -> Unit)?, onPick: () -> Unit) {
+    val resp = remember(p) { EqMath.responseDb(p.filters, EqMath.DEFAULT_FS, etchFreqs) }
+    Row(
+        Modifier.fillMaxWidth().clip(Nx.Cut).background(if (on) Brush.horizontalGradient(listOf(Color(0xFF4A1118), Nx.Iron)) else Brush.verticalGradient(listOf(Nx.IronHi, Nx.IronLo)))
+            .background(Nx.Grain).border(if (on) 1.5.dp else 1.dp, if (on) Nx.BrassEdge else Brush.linearGradient(listOf(Nx.BrassLo, Nx.IronHi)), Nx.Cut)
+            .selectable(on, role = Role.RadioButton, onClick = onPick).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Say(p.name, if (on) Nx.BrassHi else Nx.Bone, 18, bold = true)
+            Say(p.description, Nx.Ash, 14)
+            if (p.origin.isNotEmpty()) Say("Rehecho desde ${p.origin.replace(" · ", ", ")}", Nx.Brass, 13)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            CurveEtch(resp, on, Modifier.width(84.dp).height(42.dp))
+            if (onDelete != null) TextButton(onClick = onDelete) { Text("Borrar", color = Nx.BloodHi) }
+        }
+    }
+}
+
+@Composable
+private fun SaveDialog(vm: EqViewModel, onClose: () -> Unit, onSaved: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose, containerColor = Nx.Iron, shape = Nx.Cut,
+        title = { Gothic("Guardar preset", 26) },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Nombre") }) },
+        confirmButton = { TextButton(onClick = { if (vm.saveCurrentAsPreset(name)) onSaved() }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+    )
+}
+
+// ── Forja ───────────────────────────────────────────────────────────────────
+
+@Composable
+private fun ForjaTab(vm: EqViewModel, out: Outside) {
+    val s = vm.s
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Gothic("Forja", 34, Modifier.padding(start = 6.dp, top = 8.dp))
+        Plate("Tono") {
+            GearSlider("Graves", "${fmt(s.bass)} dB", s.bass.toFloat(), -12f..12f, { vm.setBass(it.toDouble()) }, hint = "bombo y bajo", origin = 0f)
+            GearSlider("Medios", "${fmt(s.mid)} dB", s.mid.toFloat(), -12f..12f, { vm.setMid(it.toDouble()) }, hint = "voz y guitarra", origin = 0f)
+            GearSlider("Agudos", "${fmt(s.treble)} dB", s.treble.toFloat(), -12f..12f, { vm.setTreble(it.toDouble()) }, hint = "platillos y aire", origin = 0f)
+        }
+        Plate("Potencia") {
+            GearSlider("Amplificador", "${fmt(s.amp)} dB", s.amp.toFloat(), 0f..12f, { vm.setAmp(it.toDouble()) }, hint = "sobre el volumen del teléfono")
+            Say(if (vm.totalDb() > 0) "Sobre 0 dB actúa el limitador: suena más fuerte y pierde pegada." else "Margen contra saturación: ${fmt(vm.totalDb())} dB.", if (vm.totalDb() > 0) Nx.Candle else Nx.Ash, 14)
+            Spacer(Modifier.height(14.dp))
+            Say("Dinámica", bold = true, size = 16, modifier = Modifier.padding(bottom = 8.dp))
+            Levers(Dynamics.entries.map { it to it.label }, s.dynamics, vm::setDynamics)
+            Say(s.dynamics.hint, Nx.Ash, 14, Modifier.padding(top = 6.dp))
+        }
+        Plate("Sentidos") {
+            SealToggle(
+                "Sonoridad adaptativa",
+                if (s.adaptive && out.attenuationDb > 7) "Volumen ${fmt(-out.attenuationDb)} dB: repone los graves que el oído pierde" else "Al bajar el volumen, repone los graves que el oído pierde",
+                s.adaptive, vm::setAdaptive,
+            )
+            Spacer(Modifier.height(10.dp))
+            GearSlider("Estéreo", "${s.space} %", s.space.toFloat(), 0f..100f, { vm.setSpace(it.roundToInt()) }, hint = "depende del teléfono")
+            GearSlider("Refuerzo grave", "${s.bassBoost} %", s.bassBoost.toFloat(), 0f..100f, { vm.setBassBoost(it.roundToInt()) }, hint = "depende del teléfono")
+        }
+        Plate("DAC Hi-Res", note = "Solo para tus archivos. Spotify no entrega su audio a otras apps.") {
+            val d = s.dac
+            Say("Sobremuestreo", bold = true, size = 16, modifier = Modifier.padding(bottom = 8.dp))
+            Levers(listOf(1 to "Nativo", 2 to "2×", 4 to "4×"), d.oversample) { vm.setDac(d.copy(oversample = it)) }
+            Spacer(Modifier.height(14.dp))
+            Say("Filtro de reconstrucción", bold = true, size = 16, modifier = Modifier.padding(bottom = 8.dp))
+            Levers(DacFilter.entries.map { it to it.label }, d.filter) { vm.setDac(d.copy(filter = it)) }
+            Say(d.filter.hint, Nx.Ash, 14, Modifier.padding(top = 6.dp, bottom = 12.dp))
+            DacSlider("Válvula", "armónicos cálidos", d.tube, 1.0) { vm.setDac(d.copy(tube = it)) }
+            DacSlider("Escena de sala", "para audífonos", d.crossfeed, 1.0) { vm.setDac(d.copy(crossfeed = it)) }
+            DacSlider("Ancho", "100 % = original", d.width, 2.0, 1.0) { vm.setDac(d.copy(width = it)) }
+            if (out.format != "—") Say("Cadena: ${out.format}", Nx.GlassGreen, 14, Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Aplica al soltar: cambiar el DAC reabre la salida de audio. */
+@Composable
+private fun DacSlider(label: String, hint: String, value: Double, max: Double, origin: Double = 0.0, onSet: (Double) -> Unit) {
+    var live by remember(value) { mutableStateOf(value.toFloat()) }
+    GearSlider(label, "${(live * 100).roundToInt()} %", live, 0f..max.toFloat(), { live = (it * 20).roundToInt() / 20f }, hint = hint, origin = origin.toFloat(), onDone = { onSet(live.toDouble()) })
+}
+
+// ── Órgano ──────────────────────────────────────────────────────────────────
+
+@Composable
+private fun OrganoTab(vm: EqViewModel) {
+    val haptic = LocalHapticFeedback.current
+    val chain: List<FilterSpec> = remember(vm.s) { vm.s.chain() }
+    val resp = remember(chain) { EqMath.responseDb(chain, EqMath.DEFAULT_FS, EqMath.logGrid(120, 31.0, 16000.0)) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Gothic("Órgano", 34)
+                Say("Arrastra cada tubo. Se suma a ${vm.s.presetName}.", Nx.Ash, 14, lines = 1)
+            }
+            ForgeButton("Volver a cero", vm::resetBands)
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().weight(1f).ironPlate().padding(horizontal = 10.dp, vertical = 16.dp)) {
+            CurveEtch(resp, true, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 8.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                EqMath.TEN_BANDS.forEachIndexed { i, f ->
+                    val v = vm.s.bands[i]
+                    val name = if (f >= 1000) "${(f / 1000).toInt()}k" else "${f.toInt()}"
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Carved(if (v == 0.0) "0" else fmt(v), if (v == 0.0) Nx.Ash else Nx.Candle, 12)
+                        OrganPipe(name, v, { n -> if (n != v) { if (n == 0.0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.setBand(i, n) } }, Modifier.weight(1f).fillMaxWidth())
+                        Carved(name, Nx.Bone, 13, Modifier.padding(top = 4.dp))
                     }
                 }
-                1 -> PresetsTab(vm)
-                2 -> { SpaceCard(vm); ToneCard(vm); AmpCard(vm, peak) }
-                else -> BandsCard(vm)
             }
-            Spacer(Modifier.height(4.dp))
         }
-        TabBar(tab) { tab = it }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** Tubo de órgano como fader: la altura es la ganancia (±12 dB). */
+@Composable
+private fun OrganPipe(name: String, value: Double, onChange: (Double) -> Unit, modifier: Modifier) {
+    val change by rememberUpdatedState(onChange)
+    Canvas(
+        modifier.semantics {
+            contentDescription = "Banda $name hercios"; stateDescription = "${fmt(value)} decibeles"
+            progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), -12f..12f, 47)
+            setProgress { change(snapTone(it.toDouble())); true }
+        }.pointerInput(Unit) {
+            fun at(y: Float): Double { val u = ((y - size.height * 0.05f) / (size.height * 0.62f)).coerceIn(0f, 1f); return snapTone(12.0 - u * 24.0) }
+            awaitEachGesture {
+                val d = awaitFirstDown(); d.consume(); change(at(d.position.y))
+                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; c.consume(); change(at(c.position.y)) }
+            }
+        },
+    ) {
+        val w = size.width; val h = size.height
+        fun y(v: Double) = (h * (0.05 + (12 - v) / 24 * 0.62)).toFloat()
+        val pw = w * 0.72f; val x = (w - pw) / 2; val top = y(value); val mouth = h * 0.80f
+        drawLine(Nx.Brass.copy(alpha = 0.55f), Offset(0f, y(0.0)), Offset(w, y(0.0)), 1.dp.toPx())
+        drawRect(Color.Black.copy(alpha = 0.35f), Offset(x, h * 0.05f), Size(pw, h * 0.92f))
+        val body = Path().apply {
+            moveTo(x, top + pw * 0.3f); quadraticTo(w / 2, top - pw * 0.3f, x + pw, top + pw * 0.3f)
+            lineTo(x + pw, mouth); lineTo(w / 2 + pw * 0.14f, h); lineTo(w / 2 - pw * 0.14f, h); lineTo(x, mouth); close()
+        }
+        drawPath(body, Brush.horizontalGradient(listOf(Color(0xFF35281A), Nx.Brass, Color(0xFFF3DDA2), Nx.Brass, Color(0xFF241A0F)), x, x + pw))
+        drawPath(body, Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), top, h))
+        val e = (abs(value) / 12).toFloat()
+        val glow = if (value > 0) Nx.Ember else if (value < 0) Nx.GlassBlue else Nx.BrassLo
+        val c = Offset(w / 2, mouth - pw * 0.35f)
+        if (e > 0) drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.35f + 0.5f * e), Color.Transparent), c, pw * (0.8f + e)), pw * (0.8f + e), c)
+        drawPath(archPath(Rect(c.x - pw * 0.26f, c.y - pw * 0.55f, c.x + pw * 0.26f, c.y + pw * 0.4f)), if (e > 0) glow else Color(0xFF0C0806))
+        // Anillo de agarre.
+        drawRect(Nx.BrassFace, Offset(x - 2.dp.toPx(), top + pw * 0.42f), Size(pw + 4.dp.toPx(), 6.dp.toPx()))
     }
 }

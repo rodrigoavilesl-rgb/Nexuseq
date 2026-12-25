@@ -1,5 +1,14 @@
 package cl.nexus.eq.ui
 
+import cl.nexus.eq.dsp.DacConfig
+import cl.nexus.eq.dsp.DacFilter
+import cl.nexus.eq.dsp.EqMath
+import cl.nexus.eq.dsp.FilterSpec
+import cl.nexus.eq.dsp.FilterType
+import cl.nexus.eq.system.Dynamics
+import cl.nexus.eq.system.SoundState
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 const val MAX_AMP_DB = 12.0
@@ -18,10 +27,10 @@ fun totalGainDb(preampDb: Double, ampDb: Double): Double = (preampDb + ampDb).co
 fun snapTone(db: Double): Double = ((db / 0.5).roundToInt() * 0.5).coerceIn(-12.0, 12.0)
 
 /** Tono rápido: graves (shelf 120 Hz), medios (campana 1.5 kHz) y agudos (shelf 6 kHz). Solo crea filtros de lo que se movió. */
-fun toneFilters(bassDb: Double, midDb: Double, trebleDb: Double): List<cl.nexus.eq.dsp.FilterSpec> = buildList {
-    if (bassDb != 0.0) add(cl.nexus.eq.dsp.FilterSpec(cl.nexus.eq.dsp.FilterType.LOWSHELF, 120.0, bassDb, 0.7))
-    if (midDb != 0.0) add(cl.nexus.eq.dsp.FilterSpec(cl.nexus.eq.dsp.FilterType.PEAKING, 1500.0, midDb, 0.6))
-    if (trebleDb != 0.0) add(cl.nexus.eq.dsp.FilterSpec(cl.nexus.eq.dsp.FilterType.HIGHSHELF, 6000.0, trebleDb, 0.7))
+fun toneFilters(bassDb: Double, midDb: Double, trebleDb: Double): List<FilterSpec> = buildList {
+    if (bassDb != 0.0) add(FilterSpec(FilterType.LOWSHELF, 120.0, bassDb, 0.7))
+    if (midDb != 0.0) add(FilterSpec(FilterType.PEAKING, 1500.0, midDb, 0.6))
+    if (trebleDb != 0.0) add(FilterSpec(FilterType.HIGHSHELF, 6000.0, trebleDb, 0.7))
 }
 
 /**
@@ -29,9 +38,80 @@ fun toneFilters(bassDb: Double, midDb: Double, trebleDb: Double): List<cl.nexus.
  * bandas con ganancia ≠ 0 (las planas no gastan filtros ni CPU), con tope de [maxFilters].
  */
 fun buildChain(
-    base: List<cl.nexus.eq.dsp.FilterSpec>,
+    base: List<FilterSpec>,
     bandGains: DoubleArray,
     maxFilters: Int = 20,
-    tone: List<cl.nexus.eq.dsp.FilterSpec> = emptyList(),
-): List<cl.nexus.eq.dsp.FilterSpec> =
-    (base + tone + cl.nexus.eq.dsp.EqMath.bandsToFilters(bandGains).filter { it.gainDb != 0.0 }).take(maxFilters)
+    tone: List<FilterSpec> = emptyList(),
+): List<FilterSpec> = (base + tone + EqMath.bandsToFilters(bandGains).filter { it.gainDb != 0.0 }).take(maxFilters)
+
+/** Todo lo que el usuario ajusta. Se guarda completo: al reiniciar el teléfono Spotify recupera el mismo sonido. */
+data class EqSettings(
+    val presetId: String = "plano",
+    val presetName: String = "Plano",
+    val base: List<FilterSpec> = emptyList(),
+    val bands: List<Double> = List(10) { 0.0 },
+    val bass: Double = 0.0,
+    val mid: Double = 0.0,
+    val treble: Double = 0.0,
+    val amp: Double = 0.0,
+    val autoPreamp: Boolean = true,
+    val manualPreamp: Double = 0.0,
+    val space: Int = 0,
+    val bassBoost: Int = 0,
+    val dynamics: Dynamics = Dynamics.PURA,
+    val adaptive: Boolean = false,
+    val dac: DacConfig = DacConfig(),
+) {
+    fun chain(): List<FilterSpec> = buildChain(base, bands.toDoubleArray(), MAX_FILTERS, toneFilters(bass, mid, treble))
+
+    fun sound(bypass: Boolean = false) = SoundState(chain(), manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass)
+
+    fun toJson(): String = JSONObject()
+        .put("v", 3).put("presetId", presetId).put("presetName", presetName)
+        .put("base", JSONArray().also { a ->
+            base.forEach { a.put(JSONObject().put("t", it.type.name).put("f", it.freq).put("g", it.gainDb).put("q", it.q)) }
+        })
+        .put("bands", JSONArray().also { a -> bands.forEach { a.put(it) } })
+        .put("bass", bass).put("mid", mid).put("treble", treble).put("amp", amp)
+        .put("autoPreamp", autoPreamp).put("manualPreamp", manualPreamp)
+        .put("space", space).put("bassBoost", bassBoost)
+        .put("dynamics", dynamics.name).put("adaptive", adaptive)
+        .put("os", dac.oversample).put("fir", dac.filter.name).put("tube", dac.tube).put("cross", dac.crossfeed).put("width", dac.width)
+        .toString()
+
+    companion object {
+        const val MAX_FILTERS = 20
+        const val KEY = "settings_v3"
+
+        /** Tolera textos viejos, incompletos o corruptos: lo que falte vuelve a su valor inicial. */
+        fun fromJson(s: String?): EqSettings {
+            if (s == null) return EqSettings()
+            return runCatching {
+                val o = JSONObject(s)
+                val d = EqSettings()
+                val fa = o.optJSONArray("base") ?: JSONArray()
+                val ba = o.optJSONArray("bands")
+                EqSettings(
+                    presetId = o.optString("presetId", d.presetId),
+                    presetName = o.optString("presetName", d.presetName),
+                    base = List(fa.length()) { i ->
+                        val f = fa.getJSONObject(i)
+                        FilterSpec(FilterType.valueOf(f.getString("t")), f.getDouble("f"), f.getDouble("g"), f.getDouble("q"))
+                    }.take(MAX_FILTERS),
+                    bands = List(10) { i -> snapTone(ba?.optDouble(i, 0.0) ?: 0.0) },
+                    bass = snapTone(o.optDouble("bass", 0.0)), mid = snapTone(o.optDouble("mid", 0.0)), treble = snapTone(o.optDouble("treble", 0.0)),
+                    amp = snapAmp(o.optDouble("amp", 0.0)),
+                    autoPreamp = o.optBoolean("autoPreamp", true),
+                    manualPreamp = o.optDouble("manualPreamp", 0.0).coerceIn(-24.0, 12.0),
+                    space = o.optInt("space", 0).coerceIn(0, 100), bassBoost = o.optInt("bassBoost", 0).coerceIn(0, 100),
+                    dynamics = runCatching { Dynamics.valueOf(o.optString("dynamics")) }.getOrDefault(Dynamics.PURA),
+                    adaptive = o.optBoolean("adaptive", false),
+                    dac = DacConfig(
+                        o.optInt("os", 2), runCatching { DacFilter.valueOf(o.optString("fir")) }.getOrDefault(DacFilter.LINEAL),
+                        o.optDouble("tube", 0.0).coerceIn(0.0, 1.0), o.optDouble("cross", 0.0).coerceIn(0.0, 1.0), o.optDouble("width", 1.0).coerceIn(0.0, 2.0),
+                    ),
+                )
+            }.getOrDefault(EqSettings())
+        }
+    }
+}
