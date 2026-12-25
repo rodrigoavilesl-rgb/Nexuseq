@@ -42,8 +42,19 @@ class SoundEngineTest {
 
     @Test fun spectrum_putsToneInItsBand() {
         val fft = ByteArray(1024); val k = (1000.0 / (48000.0 / 1024)).toInt(); fft[2 * k] = 120
-        val l = SpectrumMath.levels(fft, 48000.0, 24)
+        val l = SpectrumMath(24).levels(fft, 48000.0)
         val hot = l.indices.maxByOrNull { l[it] }!!
         assertTrue("banda $hot", hot in 11..14); assertTrue(l[hot] > 0.8f); assertTrue(l[2] < 0.1f)
+    }
+
+    @Test fun spectrum_loudMaster_keepsContrast_andSilenceIsDark() {
+        val m = SpectrumMath(24)
+        val r = java.util.Random(2)
+        // Ruido con caída de 5 dB por octava a tope de escala: no debe quedar todo encendido.
+        val fft = ByteArray(1024)
+        for (k in 1 until 512) { val a = (127 * Math.pow(k.toDouble(), -0.83)); fft[2 * k] = (a * (0.7 + 0.3 * r.nextDouble())).toInt().toByte() }
+        val l = m.levels(fft, 48000.0)
+        assertTrue(l.max() > 0.95f); assertTrue("min ${l.min()}", l.min() < 0.4f)
+        assertTrue(SpectrumMath(24).levels(ByteArray(1024), 48000.0).all { it == 0f })
     }
 }

@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     }
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> hasSpectrum = ok }
     private var hasSpectrum = false
-    private val tap = SpectrumTap(SPECTRUM_BANDS)
+    internal val tap = SpectrumTap(SPECTRUM_BANDS)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private fun localState(): TransportState? {

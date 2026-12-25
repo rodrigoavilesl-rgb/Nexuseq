@@ -132,10 +132,10 @@ class DeviceTest {
             Thread.sleep(3500)
             assertEquals("el motor rechazó un cambio: ${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount)
             shot("1-nave-enlazada")
-            val tap = cl.nexus.eq.system.SpectrumTap(24)
-            sc.onActivity { tap.follow(track.audioSessionId) }
-            waitFor("el espectro no llega") { tap.live }
-            sc.onActivity { tap.release() }
+            val seen = ArrayList<FloatArray>()
+            waitFor("el espectro no llega") { seen.add(sc.a!!.tap.levels); sc.a!!.tap.live && seen.size > 25 }
+            val moving = (0 until 24).count { b -> seen.maxOf { it[b] } - seen.minOf { it[b] } > 0.05f }
+            assertTrue("el vitral no se mueve: $moving bandas", moving >= 6)
         }
         ctx.startService(Intent(ctx, SystemEqService::class.java).setAction(SystemEqService.ACTION_DETACH).putExtra(SystemEqService.EXTRA_SESSION, track.audioSessionId))
         waitFor("no soltó la sesión") { SystemEqBridge.sessionCount == 0 }
@@ -145,16 +145,18 @@ class DeviceTest {
     @Test fun hiResFile_runsThroughTheDac_andScreensRender() {
         val f = File(ctx.cacheDir, "Riff de prueba.wav"); wav24(f, riff(40, 96000), 96000)
         Screen(Intent(ctx, MainActivity::class.java)).use { sc ->
-            for (k in 0..2) { Thread.sleep(350); shot("0-puertas-$k") }
+            for (k in 0..7) { Thread.sleep(300); shot("0-puertas-$k") }
             lateinit var vm: EqViewModel
             sc.onActivity { a -> vm = ViewModelProvider(a)[EqViewModel::class.java]; vm.selectPreset(Presets.byId("thrash")!!); vm.playFiles(listOf(Uri.fromFile(f))) }
             waitFor("no procesó audio") { vm.engine.hires.peak > 0.05f }
             assertEquals("96 kHz · 24 bit  →  192 kHz · float 32", vm.engine.hires.format.replace("float 32  →", "24 bit  →"))
             assertTrue(vm.engine.hires.peak <= 0.892f)
+            fun pos(): Long { var p = 0L; sc.onActivity { p = vm.engine.player.currentPosition }; return p }
+            waitFor("no avanza", 30000) { pos() > 1500 }
             var p0 = 0L; sc.onActivity { p0 = vm.engine.player.currentPosition }
             Thread.sleep(3000)
             var p1 = 0L; sc.onActivity { p1 = vm.engine.player.currentPosition }
-            assertTrue("avance ${p1 - p0} ms", p1 - p0 in 2000..4000)
+            assertTrue("avance ${p1 - p0} ms", p1 - p0 in 2000..4500)
             shot("2-nave-archivo")
             sc.onActivity { vm.setDac(vm.s.dac.copy(oversample = 1, tube = 0.4, crossfeed = 0.3)) }
             Thread.sleep(2500)

@@ -194,7 +194,7 @@ private fun DrawScope.rose(c: Offset, r: Float, s: FloatArray, shape: FloatArray
         val lit = (0.16f + 0.95f * v) * flicker
         val r1 = r * (0.44f + 0.50f * v.coerceIn(0f, 1f))
         petal(c, r * 0.34f, r * 0.95f, a0, n, lerp(Color(0xFF0B090D), glass, 0.30f))
-        petal(c, r * 0.34f, r1, a0, n, lerp(lerp(Color(0xFF16101A), glass, lit.coerceIn(0f, 1f)), Color(0xFFFFF3D6), (v - 0.62f).coerceIn(0f, 0.38f)))
+        petal(c, r * 0.34f, r1, a0, n, lerp(lerp(Color(0xFF16101A), glass, lit.coerceIn(0f, 1f)), Color(0xFFFFF3D6), ((v - 0.7f) * 0.7f).coerceIn(0f, 0.22f)))
         val b = a0 - (PI / n).toFloat()
         drawLine(lead, c + polar(r * 0.32f, b), c + polar(r * 0.97f, b), 2.2.dp.toPx())
     }
