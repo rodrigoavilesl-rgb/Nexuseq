@@ -54,6 +54,10 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     /** Mientras se mantiene presionado COMPARAR suena el original. */
     var comparing by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null); private set
+    /** Artista que suena en Spotify, y si tiene su propio sonido. */
+    var artist by mutableStateOf<String?>(null); private set
+    var byArtist by mutableStateOf(false); private set
+    fun pinArtist(on: Boolean) = SoundRepo.pinArtist(on)
     var stage by mutableStateOf(0); private set
     var igniting by mutableStateOf(false); private set
     private var ignition: Job? = null
@@ -79,7 +83,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     /** El repositorio manda: aquí solo se refleja en pantalla y en el reproductor propio. */
     private fun pull() {
         if (speaker.id != SoundRepo.speaker.id) { calibJob?.cancel(); calib = CalibUi() }
-        speaker = SoundRepo.speaker; s = speaker.settings; speakers = SoundRepo.speakers
+        speaker = SoundRepo.speaker; s = SoundRepo.settings; artist = SoundRepo.artist; byArtist = SoundRepo.byArtist; speakers = SoundRepo.speakers
         comparing = SoundRepo.bypass; stage = SoundRepo.stage; fresh = SoundRepo.fresh
         engine.setDac(s.dac)
         val plan = SoundEngine.plan(SoundRepo.sound(), SystemEqBridge.attenuationDb)
@@ -143,7 +147,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelMeasure() { calibJob?.cancel(); calib = CalibUi() }
 
     /** Elegir un preset parte limpio: suma cero de tono y bandas, para que suene como fue diseñado. */
-    fun selectPreset(p: Preset) = set(s.copy(presetId = p.id, presetName = p.name, base = p.filters, autoPreamp = true, bands = List(10) { 0.0 }, bass = 0.0, mid = 0.0, treble = 0.0))
+    fun selectPreset(p: Preset) = SoundRepo.pick(p)
 
     fun setStrength(p: Int) = set(s.copy(strength = ((p / 10.0).roundToInt() * 10).coerceIn(50, 200)))
 

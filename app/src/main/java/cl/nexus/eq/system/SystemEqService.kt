@@ -20,6 +20,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import cl.nexus.eq.MainActivity
 import cl.nexus.eq.R
+import cl.nexus.eq.nowplaying.SpotifyLink
 import kotlin.math.abs
 
 /** Parte del plan que gobierna compresor y limitador. */
@@ -48,6 +49,10 @@ class SystemEqService : Service() {
         }
     }
 
+    /** Texto que ya muestra la notificación: solo se reemite si cambió. */
+    private var shown: List<String>? = null
+    private val refresh: () -> Unit = { if (shown != null && notice() != shown) getSystemService(NotificationManager::class.java).notify(NOTIF_ID, build()) }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -57,6 +62,7 @@ class SystemEqService : Service() {
         readVolume()
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
         SystemEqBridge.addListener(listener)
+        SoundRepo.addListener(refresh)
     }
 
     private fun readVolume() {
@@ -78,6 +84,9 @@ class SystemEqService : Service() {
         when (intent?.action) {
             ACTION_ATTACH -> attach(session)
             ACTION_DETACH -> detach(session)
+            ACTION_POWER -> SoundRepo.toStage(if (SoundRepo.powered) 0 else SoundRepo.FULL)
+            ACTION_NEXT -> SoundRepo.nextQuick()
+            ACTION_CLEAN -> SoundRepo.editSpeaker { it.copy(clean = (it.clean + 1).coerceAtMost(SoundEngine.MAX_CLEAN)) }
         }
         if (sessions.isEmpty()) stopSelf()
         return START_NOT_STICKY
@@ -185,7 +194,7 @@ class SystemEqService : Service() {
     override fun onDestroy() {
         main.removeCallbacks(applyNow)
         contentResolver.unregisterContentObserver(volumeObserver)
-        SystemEqBridge.removeListener(listener)
+        SystemEqBridge.removeListener(listener); SoundRepo.removeListener(refresh)
         sessions.values.forEach { release(it) }
         sessions.clear()
         publish()
@@ -195,21 +204,43 @@ class SystemEqService : Service() {
     private fun startAsForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Motor de sonido", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("NEXUS.EQ activo")
-            .setContentText("Procesando el audio de tu app de música")
-            .setSmallIcon(R.drawable.ic_stat_nexus)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
+        val notif = build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(NOTIF_ID, notif)
+    }
+
+    private fun notice(): List<String> {
+        val t = SpotifyLink.track; val on = SoundRepo.powered; val sp = SoundRepo.speaker
+        return listOf(
+            if (t != null) listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · ") else "NEXUS.EQ",
+            if (on) "${SoundRepo.settings.presetName} en ${sp.name}" + (if (sp.clean > 0) " · limpieza ${sp.clean}" else "") else "Apagado: suena el original",
+            if (on) "Apagar" else "Encender",
+        )
+    }
+
+    private fun act(code: Int, action: String) = PendingIntent.getService(this, code, Intent(this, SystemEqService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** Todo lo del día a día se maneja desde aquí, sin salir de Spotify. */
+    private fun build(): android.app.Notification {
+        val n = notice(); shown = n
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(n[0])
+            .setContentText(n[1])
+            .setSmallIcon(R.drawable.ic_stat_nexus)
+            .setContentIntent(open)
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .addAction(0, n[2], act(1, ACTION_POWER))
+            .apply { if (SoundRepo.powered) { addAction(0, "Otro sonido", act(2, ACTION_NEXT)); addAction(0, "¿Satura?", act(3, ACTION_CLEAN)) } }
+            .build()
     }
 
     companion object {
         const val ACTION_ATTACH = "cl.nexus.eq.ATTACH"
         const val ACTION_DETACH = "cl.nexus.eq.DETACH"
+        const val ACTION_POWER = "cl.nexus.eq.POWER"
+        const val ACTION_NEXT = "cl.nexus.eq.NEXT"
+        const val ACTION_CLEAN = "cl.nexus.eq.CLEAN"
         const val EXTRA_SESSION = "session"
         const val PREFS = "nexus_eq"
         private const val CHANNEL_ID = "nexus_eq_system"

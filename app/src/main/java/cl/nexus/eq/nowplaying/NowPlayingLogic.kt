@@ -51,5 +51,6 @@ class Transport(
     val onPrev: () -> Unit,
     val onPlayPause: () -> Unit,
     val onNext: () -> Unit,
-    val onSeek: (Long) -> Unit,
+    /** null = la fuente no permite adelantar. */
+    val onSeek: ((Long) -> Unit)?,
 )

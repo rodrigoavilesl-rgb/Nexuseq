@@ -7,7 +7,10 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import cl.nexus.eq.nowplaying.SpotifyLink
 import cl.nexus.eq.presets.KeyValueStore
+import cl.nexus.eq.presets.Preset
+import cl.nexus.eq.presets.Presets
 import cl.nexus.eq.ui.EqSettings
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -17,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object SoundRepo {
     private lateinit var book: SpeakerBook
+    private lateinit var artists: ArtistSounds
     private lateinit var am: AudioManager
     private var ready = false
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -34,6 +38,12 @@ object SoundRepo {
     var fresh: String? = null; private set
 
     val speaker: Speaker get() = book.current
+    /** Artista que está sonando en Spotify, si Spotify lo avisa. */
+    val artist: String? get() = SpotifyLink.track?.artist?.takeIf { it.isNotEmpty() }
+    /** El artista actual tiene su propio sonido. */
+    val byArtist: Boolean get() = artists.has(artist)
+    /** Lo que suena de verdad: el ajuste del parlante con el sonido del artista encima. */
+    val settings: EqSettings get() = artists.over(book.current.settings, artist)
     val speakers: List<Speaker> get() = book.all()
 
     private val callback = object : AudioDeviceCallback() {
@@ -45,10 +55,12 @@ object SoundRepo {
         if (ready) return
         ready = true
         val sp = ctx.applicationContext.getSharedPreferences(SystemEqService.PREFS, Context.MODE_PRIVATE)
-        book = SpeakerBook(object : KeyValueStore {
+        val kv = object : KeyValueStore {
             override fun getString(k: String) = sp.getString(k, null)
             override fun putString(k: String, v: String) = sp.edit().putString(k, v).apply()
-        })
+        }
+        book = SpeakerBook(kv); artists = ArtistSounds(kv)
+        SpotifyLink.init(ctx); SpotifyLink.onChange = { publish() }
         stage = if (sp.getBoolean(KEY_POWER, false)) FULL else 0
         savePower = { sp.edit().putBoolean(KEY_POWER, it).apply() }
         am = ctx.applicationContext.getSystemService(AudioManager::class.java)
@@ -80,7 +92,18 @@ object SoundRepo {
     }
 
     /** El aviso de «parlante nuevo» se va apenas el usuario ajusta algo. */
-    fun edit(f: (EqSettings) -> EqSettings) = editSpeaker { it.copy(settings = f(it.settings)) }
+    fun edit(f: (EqSettings) -> EqSettings) {
+        val n = f(settings); val a = artist
+        // Con sonido de artista activo, el preset elegido es para él y el del parlante queda como estaba.
+        if (a != null && byArtist) { artists.put(a, n); editSpeaker { it.copy(settings = n.withPreset(it.settings)) } } else editSpeaker { it.copy(settings = n) }
+    }
+
+    fun pinArtist(on: Boolean) { val a = artist ?: return; if (on) artists.put(a, settings) else artists.remove(a); publish() }
+
+    fun pick(p: Preset) = edit { it.copy(presetId = p.id, presetName = p.name, base = p.filters, autoPreamp = true, bands = List(10) { 0.0 }, bass = 0.0, mid = 0.0, treble = 0.0) }
+
+    /** Siguiente de los rápidos, para la notificación. */
+    fun nextQuick() { val i = Presets.QUICK.indexOf(settings.presetId); pick(Presets.byId(Presets.QUICK[(i + 1) % Presets.QUICK.size])!!) }
     fun editSpeaker(f: (Speaker) -> Speaker) { fresh = null; book.update(f(book.current)); publish() }
     fun forget(id: String) { book.forget(id); publish() }
     fun compare(on: Boolean) { if (bypass != on) { bypass = on; publish() } }
@@ -91,10 +114,10 @@ object SoundRepo {
 
     fun toStage(n: Int) { stage = n.coerceIn(0, FULL); if (stage == 0 || stage == FULL) savePower(stage == FULL); publish() }
 
-    fun sound(): SoundState = probing?.let { SoundState(it) } ?: staged(speaker, stage, bypass)
+    fun sound(): SoundState = probing?.let { SoundState(it) } ?: staged(speaker.copy(settings = settings), stage, bypass)
 
     private fun publish() {
-        val s = speaker.settings
+        val s = settings
         val full = stage == FULL && !bypass
         SystemEqBridge.update(sound(), if (full) s.space * 10 else 0)
         listeners.forEach { it() }

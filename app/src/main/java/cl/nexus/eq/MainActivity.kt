@@ -28,6 +28,7 @@ import cl.nexus.eq.ui.Actions
 import cl.nexus.eq.ui.Outside
 import cl.nexus.eq.ui.SPECTRUM_BANDS
 import cl.nexus.eq.nowplaying.NowPlayingController
+import cl.nexus.eq.nowplaying.SpotifyLink
 import cl.nexus.eq.nowplaying.Transport
 import cl.nexus.eq.nowplaying.TransportState
 import cl.nexus.eq.system.SystemEqBridge
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     repeatOnLifecycle(Lifecycle.State.STARTED) {
                         while (true) {
-                            val ext = if (BuildConfig.NOW_PLAYING) np.poll() else null
+                            val ext = (if (BuildConfig.NOW_PLAYING) np.poll() else null) ?: if (SystemEqBridge.sessionCount > 0) SpotifyLink.state() else null
                             val local = localState()
                             // La fuente externa manda si suena, o si no hay archivo propio reproduciéndose.
                             val external = ext != null && (ext.playing || local?.playing != true)
@@ -120,8 +121,8 @@ class MainActivity : ComponentActivity() {
                             out = Outside(
                                 links = SystemEqBridge.sessionCount, engineBands = SystemEqBridge.engineBands, attenuationDb = SystemEqBridge.attenuationDb,
                                 event = SystemEqBridge.lastEvent, format = vm.engine.hires.format,
-                                hasNotifAccess = !BuildConfig.NOW_PLAYING || np.hasAccess(), hasSpectrum = hasSpectrum,
-                                track = track, transport = if (track == null) null else if (external) np.transport() else localTransport(),
+                                hasNotifAccess = !BuildConfig.NOW_PLAYING || np.hasAccess(), hasSpectrum = hasSpectrum, playing = SpotifyLink.musicActive,
+                                track = track, transport = if (track == null) null else if (external) (if (BuildConfig.NOW_PLAYING && np.hasAccess()) np.transport() else SpotifyLink.transport()) else localTransport(),
                             )
                             delay(500)
                         }

@@ -85,6 +85,7 @@ import cl.nexus.eq.BuildConfig
 import cl.nexus.eq.dsp.DacFilter
 import cl.nexus.eq.dsp.EqMath
 import cl.nexus.eq.dsp.FilterSpec
+import cl.nexus.eq.nowplaying.SpotifyLink
 import cl.nexus.eq.nowplaying.Transport
 import cl.nexus.eq.nowplaying.TransportState
 import cl.nexus.eq.nowplaying.formatTime
@@ -104,6 +105,8 @@ import kotlin.math.roundToInt
 data class Outside(
     val links: Int = 0, val engineBands: Int = 0, val attenuationDb: Double = 0.0, val event: String = "",
     val format: String = "—", val hasNotifAccess: Boolean = true, val hasSpectrum: Boolean = false,
+    /** Hay música saliendo del teléfono. */
+    val playing: Boolean = false,
     val track: TransportState? = null, val transport: Transport? = null,
 )
 
@@ -210,9 +213,12 @@ private fun PuenteTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, a
                 }
                 Window(vm, out, st, shape, { light }, act)
                 Spacer(Modifier.height(6.dp))
-                Station(1, "Enlace", if (out.links > 0) "Spotify" else if (linked) "Tu archivo" else "Esperando", linked && vm.stage >= 1, !linked, null)
-                Station(2, "Parlante", vm.speaker.name, vm.stage >= 2, false, goSpeaker)
-                Station(3, "Sonido", vm.s.presetName, vm.stage >= 3, false, goSounds)
+                val song = out.track?.takeIf { linked }
+                Station(1, if (out.links > 0 || !linked) "Spotify" else "Archivo", song?.let { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" · ") } ?: if (linked) "Enlazado" else "Toca para abrir", linked && vm.stage >= 1, !linked, act.openSpotify) {
+                    if (linked) { val tr = out.transport ?: SpotifyLink.transport(); MediaKey(if (out.playing) "Pausa" else "Tocar", if (out.playing) 1 else 0, tr.onPlayPause); MediaKey("Siguiente", 2, tr.onNext) }
+                }
+                Station(2, "Parlante", vm.speaker.name, vm.stage >= 2, false, goSpeaker) { Change() }
+                Station(3, "Sonido", vm.s.presetName, vm.stage >= 3, false, goSounds) { Change() }
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(122.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Knob("Fuerza del preset", "${vm.s.strength} %", vm.s.strength.toFloat(), 50f..200f, { v ->
@@ -238,7 +244,11 @@ private fun PuenteTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, a
         }
         if (!linked) { Spacer(Modifier.height(10.dp)); LinkHelp() }
         if (vm.rivals.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Say("Tienes otra versión de NEXUS.EQ instalada. Desinstálala: las dos se enganchan a la misma música y el sonido se ensucia. Sus curvas ya están en Sonidos, Clásicos 2.5.", Nx.Lamp, 15, Modifier.padding(horizontal = 8.dp)) }
-        if (out.track != null) { Spacer(Modifier.height(10.dp)); TrackPlate(out, act) }
+        Spacer(Modifier.height(10.dp))
+        val a = vm.artist
+        if (out.links > 0 && a != null) Plate(null) { BatToggle("Siempre ${vm.s.presetName} con $a", "Cuando suene este artista, el sonido se pone solo", vm.byArtist, vm::pinArtist) }
+        else if (out.links > 0 && out.track == null) Plate("Ver la canción aquí", note = "En Spotify entra a Configuración, Reproducción, y activa «Estado de transmisión del dispositivo». Así verás la canción y podrás dejar un sonido fijo por artista.") { KeyButton("Abrir Spotify", act.openSpotify, Modifier.fillMaxWidth()) }
+        if (out.track != null && out.transport?.onSeek != null) { Spacer(Modifier.height(10.dp)); TrackPlate(out, act) }
     }
 }
 
@@ -287,10 +297,10 @@ private fun Pilot(text: String, on: Boolean, color: Color = Nx.Lamp) = Row(Modif
 
 /** Un paso de la secuencia: palanca, nombre serigrafiado y su ventanilla iluminada. */
 @Composable
-private fun Station(num: Int, name: String, value: String, lit: Boolean, waiting: Boolean, onTap: (() -> Unit)?) {
+private fun Station(num: Int, name: String, value: String, lit: Boolean, waiting: Boolean, onTap: () -> Unit, keys: @Composable () -> Unit) {
     val u by animateFloatAsState(if (lit) 1f else 0f, tween(140), label = name)
     Row(
-        Modifier.fillMaxWidth().then(if (onTap != null) Modifier.clickable(role = Role.Button, onClick = onTap) else Modifier).padding(horizontal = 12.dp).height(48.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onTap).padding(horizontal = 12.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(Modifier.width(32.dp).fillMaxHeight().semantics { contentDescription = "Paso $num"; stateDescription = if (lit) "encendido" else "apagado" }) { batSwitch(Offset(12.dp.toPx(), size.height / 2), 9.5.dp.toPx(), u) }
@@ -300,7 +310,24 @@ private fun Station(num: Int, name: String, value: String, lit: Boolean, waiting
                 .drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, Nx.Lamp.copy(alpha = 0.26f * u)))) }
                 .border(1.dp, Color(0xFF7D6F54), Nx.CutSm).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart,
         ) { Say(value, if (lit) Nx.Glow else if (waiting) Nx.Lamp else Nx.Dim, 17, bold = true, lines = 1) }
-        if (onTap != null) Box(Modifier.padding(start = 8.dp).clip(Nx.CutSm).background(Nx.SteelFace).border(1.dp, Color(0xFF6E6148), Nx.CutSm).padding(horizontal = 9.dp, vertical = 6.dp)) { Say("Cambiar", Nx.Ink, 14, bold = true, lines = 1) }
+        keys()
+    }
+}
+
+@Composable
+private fun Change() = Box(Modifier.padding(start = 8.dp).clip(Nx.CutSm).background(Nx.SteelFace).border(1.dp, Color(0xFF6E6148), Nx.CutSm).padding(horizontal = 9.dp, vertical = 6.dp)) { Say("Cambiar", Nx.Ink, 14, bold = true, lines = 1) }
+
+/** Tecla de transporte. [icon]: 0 tocar, 1 pausa, 2 siguiente. */
+@Composable
+private fun MediaKey(label: String, icon: Int, onClick: () -> Unit) = Box(Modifier.padding(start = 4.dp).width(44.dp).height(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+    Canvas(Modifier.width(40.dp).height(34.dp).clip(Nx.CutSm).background(Nx.SteelFace).border(1.dp, Color(0xFF6E6148), Nx.CutSm)) {
+        val u = 7.dp.toPx(); val c = center
+        fun tri(x: Float) = drawPath(Path().apply { moveTo(x - u * .8f, c.y - u); lineTo(x + u * .9f, c.y); lineTo(x - u * .8f, c.y + u); close() }, Nx.Ink)
+        when (icon) {
+            0 -> tri(c.x)
+            1 -> for (d in listOf(-1, 1)) drawRect(Nx.Ink, Offset(c.x + d * u * .62f - u * .28f, c.y - u), Size(u * .56f, 2 * u))
+            else -> { tri(c.x - u * .3f); drawRect(Nx.Ink, Offset(c.x + u * .75f, c.y - u), Size(u * .4f, 2 * u)) }
+        }
     }
 }
 
@@ -416,7 +443,7 @@ private fun TrackPlate(out: Outside, act: Actions) {
         var drag by remember { mutableStateOf<Float?>(null) }
         val dur = st.durationMs.coerceAtLeast(1L).toFloat()
         val pos = (drag ?: st.positionMs.toFloat()).coerceIn(0f, dur)
-        FaderSlider(formatTime(pos.toLong()), if (st.durationMs > 0) formatTime(st.durationMs) else "--:--", pos, 0f..dur, { drag = it }, onDone = { drag?.let { tr.onSeek(it.toLong()) }; drag = null })
+        FaderSlider(formatTime(pos.toLong()), if (st.durationMs > 0) formatTime(st.durationMs) else "--:--", pos, 0f..dur, { drag = it }, onDone = { drag?.let { tr.onSeek?.invoke(it.toLong()) }; drag = null })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyButton("Anterior", tr.onPrev, Modifier.weight(1f))
             KeyButton(if (st.playing) "Pausa" else "Tocar", tr.onPlayPause, Modifier.weight(1.2f), Face.LIT)
@@ -430,14 +457,13 @@ private fun TrackPlate(out: Outside, act: Actions) {
 private val etchFreqs = EqMath.logGrid(48, 30.0, 16000.0)
 private const val MINE = "Míos"
 private const val QUICK = "Rápidos"
-private val QUICK_IDS = listOf("thrash", "metal", "death_metal", "rock", "en_vivo", "bass_boost", "voces", "plano")
 
 @Composable
 private fun SonidosTab(vm: EqViewModel, onDone: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     var cat by rememberSaveable { mutableStateOf(QUICK) }
     var saving by remember { mutableStateOf(false) }
-    val list = if (cat == MINE) vm.customPresets else if (cat == QUICK) QUICK_IDS.mapNotNull(Presets::byId) else listOfNotNull(Presets.byId("plano")) + Presets.all.filter { it.category == cat }
+    val list = if (cat == MINE) vm.customPresets else if (cat == QUICK) Presets.QUICK.mapNotNull(Presets::byId) else listOfNotNull(Presets.byId("plano")) + Presets.all.filter { it.category == cat }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Title("Sonidos", 22, Modifier.weight(1f))
@@ -461,6 +487,8 @@ private fun SonidosTab(vm: EqViewModel, onDone: () -> Unit) {
                 }
             }
         }
+        val a = vm.artist
+        if (a != null) Box(Modifier.padding(horizontal = 18.dp)) { BatToggle("Siempre con $a", if (vm.byArtist) "${vm.s.presetName} se pone solo cuando suena" else "Fija ${vm.s.presetName} para este artista", vm.byArtist, vm::pinArtist) }
         KeyButton("Listo: ${vm.s.presetName}", onDone, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Face.LIT)
     }
     if (saving) SaveDialog(vm, { saving = false }) { saving = false; cat = MINE }

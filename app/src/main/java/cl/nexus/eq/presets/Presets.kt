@@ -170,6 +170,9 @@ object Presets {
         p("v25_loudness", CLASICOS, "Loudness 2.5", "Graves y agudos compensados", "", ls(100.0, 5.0), pk(3000.0, -1.0, 0.8), hs(8000.0, 4.0)),
     )
 
+    /** Los que se ofrecen primero en pantalla y en la notificación. */
+    val QUICK = listOf("thrash", "metal", "death_metal", "rock", "en_vivo", "bass_boost", "voces", "plano")
+
     val categories: List<String> = all.map { it.category }.distinct()
 
     private val index = all.associateBy { it.id }

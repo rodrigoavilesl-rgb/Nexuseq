@@ -7,6 +7,7 @@
 - Amplificador hasta +6 dB (antes +12) con limitador a −13 dB; 1 dB de margen extra en todo preset.
 - Prioridad sobre versiones viejas instaladas, y aviso para desinstalarlas.
 - De la 2.5: **Modo fiesta** (ahora sin recorte) y sus ocho curvas en **Clásicos 2.5**. De la 3.1: perfil por parlante, protección y calibración.
+- **Spotify:** canción, pausa y siguiente en el frente; sonido fijo por artista; notificación con encender, otro sonido y limpiar. Usa los avisos «Estado de transmisión del dispositivo» y teclas multimedia, sin acceso a notificaciones.
 - **Frente nuevo:** mueble de nogal, aluminio champaña, vúmetros de luz cálida, dial de sintonía y perilla de fuerza. Luz piloto «Refuerzo».
 
 ## v4.0.0 — 2026-12-26 · Receptor estelar (versionCode 13)
