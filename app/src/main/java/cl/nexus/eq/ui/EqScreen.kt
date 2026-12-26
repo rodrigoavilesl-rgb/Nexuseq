@@ -207,9 +207,9 @@ private fun PuenteTab(vm: EqViewModel, out: Outside, levels: () -> FloatArray, a
                 }
                 Canvas(Modifier.fillMaxWidth().height(6.dp)) { hazard(0f, size.height, 0f, size.width * 0.16f); drawRect(Color(0x33000000), Offset(size.width * 0.17f, size.height * .42f), Size(size.width, 1.dp.toPx())) }
                 Display(vm, out, st, shape, { light }, linked, force.second, act)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(92.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Meter("Graves", Modifier.weight(1f)) { NeedleMeter(st, false, { light }, it) }
-                    EnergyCore(st, { light }, Modifier.width(74.dp).fillMaxHeight())
+                    EnergyCore(st, { light }, Modifier.width(80.dp).fillMaxHeight())
                     Meter("Agudos", Modifier.weight(1f)) { NeedleMeter(st, true, { light }, it) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -271,7 +271,7 @@ private fun Display(vm: EqViewModel, out: Outside, st: ReceiverState, shape: Flo
             Legend("ENLACE", linked && vm.stage >= 1); Legend("PROTEGIDO", vm.speaker.guard && vm.stage >= 2); Legend("CALIBRADO", calibrated && vm.stage >= 2)
             Legend(if (out.engineBands > 0) "${out.engineBands} BANDAS" else "BANDAS", out.engineBands > 0 && vm.stage >= 3)
         }
-        FluoroSpectrum(st, shape, light, Modifier.fillMaxWidth().height(74.dp).padding(top = 7.dp).semantics { contentDescription = "Espectro de la música" })
+        FluoroSpectrum(st, shape, light, Modifier.fillMaxWidth().height(100.dp).padding(top = 7.dp).semantics { contentDescription = "Espectro de la música" })
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Matrix(text, 21, Modifier.weight(1f), if (vm.stage == 0) Nx.Glow.copy(alpha = 0.45f) else if (vm.igniting) Nx.Lamp else Nx.Glow)
             if (vm.stage == SoundRepo.FULL && !vm.igniting) Matrix(force.uppercase(), 15, Modifier.padding(start = 8.dp), Nx.Lamp)
@@ -316,7 +316,7 @@ private fun PowerKey(igniting: Boolean, stage: Int, onFire: () -> Unit, onCharge
     LaunchedEffect(igniting) { if (!igniting) fill.snapTo(0f) }
     Box(
         Modifier.fillMaxWidth().height(66.dp).clip(Nx.CutSm).drawBehind {
-            hazard(0f, size.height)
+            hazard(0f, size.height, unit = 11.dp.toPx())
             val m = 9.dp.toPx(); val r = Size(size.width - 2 * m, size.height - 2 * m)
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF343B40), Color(0xFF14181A))), Offset(m, m), r, CornerRadius(3.dp.toPx()))
             // Barra de carga por segmentos.
@@ -351,7 +351,7 @@ private fun LinkHelp(act: Actions) {
 private fun TallerTab(vm: EqViewModel, out: Outside, act: Actions, go: (Tab) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.padding(start = 6.dp, top = 8.dp)) { Title("Taller", 22); Say("Ajustes finos. No hace falta entrar para escuchar.", Nx.Dim, 15) }
-        BatToggle("Sonidos de encendido", "Relés, servos y reactor al activar cada sistema", vm.fxOn, vm::setFx)
+        Plate(null) { BatToggle("Sonidos de encendido", "Relés, servos y reactor al activar cada sistema", vm.fxOn, vm::setFx) }
         for ((t, d) in listOf(Tab.PARLANTES to "Protección de graves y calibración", Tab.FORJA to "Tono, potencia y DAC Hi-Res", Tab.ORGANO to "10 bandas, una por una")) {
             Row(Modifier.fillMaxWidth().hullPlate().clickable(role = Role.Button) { go(t) }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Canvas(Modifier.size(34.dp)) { sigil(t, Nx.SteelHi, false) }
@@ -394,7 +394,7 @@ private fun CompareBar(vm: EqViewModel) {
     val on = vm.comparing
     Box(
         Modifier.fillMaxWidth().height(52.dp)
-            .background(if (on) Nx.GlowFace else Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.15f))))
+            .background(if (on) Nx.GlowFace else Brush.verticalGradient(listOf(Color(0xFF3B4348), Color(0xFF181C1F))))
             .semantics { role = Role.Button; contentDescription = "Comparar con el original"; onClick("alternar") { vm.compare(!vm.comparing); true } }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -645,9 +645,9 @@ private fun OrganoTab(vm: EqViewModel) {
                     val v = vm.s.bands[i]
                     val name = if (f >= 1000) "${(f / 1000).toInt()}k" else "${f.toInt()}"
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Engraved(if (v == 0.0) "0" else fmt(v), if (v == 0.0) Nx.Dim else Nx.Glow, 12)
+                        Say(if (v == 0.0) "0" else fmt(v), if (v == 0.0) Nx.Dim else Nx.Glow, 13, bold = true, lines = 1)
                         EqFader(name, v, { n -> if (n != v) { if (n == 0.0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.setBand(i, n) } }, Modifier.weight(1f).fillMaxWidth())
-                        Engraved(name, Nx.Text, 13, Modifier.padding(top = 4.dp))
+                        Say(name, Nx.Text, 14, Modifier.padding(top = 4.dp), bold = true, lines = 1)
                     }
                 }
             }

@@ -88,10 +88,10 @@ fun DrawScope.hexBolt(c: Offset, r: Float, light: Boolean = false) {
 }
 
 /** Franjas de advertencia de maquinaria pesada. */
-fun DrawScope.hazard(top: Float, h: Float, left: Float = 0f, right: Float = size.width, color: Color = Nx.Lamp) = clipRect(left, top, right, top + h) {
+fun DrawScope.hazard(top: Float, h: Float, left: Float = 0f, right: Float = size.width, color: Color = Nx.Lamp, unit: Float = h) = clipRect(left, top, right, top + h) {
     drawRect(Color(0xFF14171A), Offset(left, top), Size(right - left, h))
-    var x = left - h
-    while (x < right + h) { drawPath(Path().apply { moveTo(x, top + h); lineTo(x + h, top); lineTo(x + h * 2, top); lineTo(x + h, top + h); close() }, color.copy(alpha = 0.85f)); x += h * 2.6f }
+    var x = left - h - unit
+    while (x < right + h) { drawPath(Path().apply { moveTo(x, top + h); lineTo(x + h, top); lineTo(x + h + unit, top); lineTo(x + unit, top + h); close() }, color.copy(alpha = 0.85f)); x += unit * 2.2f }
 }
 
 /** Plancha de casco con dos esquinas cortadas y pernos en las rectas. */
