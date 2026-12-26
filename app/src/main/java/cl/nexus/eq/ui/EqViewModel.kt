@@ -18,6 +18,8 @@ import cl.nexus.eq.presets.Preset
 import cl.nexus.eq.calib.CalibMath
 import cl.nexus.eq.calib.Calibrator
 import cl.nexus.eq.calib.Take
+import cl.nexus.eq.fx.Cue
+import cl.nexus.eq.fx.ShipSounds
 import cl.nexus.eq.system.Dynamics
 import cl.nexus.eq.system.EngineCheck
 import cl.nexus.eq.system.RouteKind
@@ -61,11 +63,16 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     var calib by mutableStateOf(CalibUi()); private set
     private var calibJob: Job? = null
     private val calibrator = Calibrator(app)
+    private val fx = ShipSounds()
+    var fxOn by mutableStateOf(sp.getBoolean("fx", true)); private set
+    fun setFx(on: Boolean) { fxOn = on; fx.enabled = on; sp.edit().putBoolean("fx", on).apply(); if (on) fx.play(Cue.SOUND) }
+
     private val sync: () -> Unit = { pull() }
 
     init {
         SoundRepo.init(app)
         SoundRepo.addListener(sync)
+        fx.enabled = fxOn
         pull()
     }
 
@@ -85,16 +92,19 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     fun compare(on: Boolean) = SoundRepo.compare(on)
 
+    /** Zumbido que sube mientras se mantiene la tecla de encendido. */
+    fun charge(on: Boolean) { if (on) fx.play(Cue.CHARGE) else fx.stop(Cue.CHARGE) }
+
     /** Enciende los sistemas en orden; cada paso se oye antes de pasar al siguiente. */
     fun ignite() {
         if (igniting || SoundRepo.powered) return
         igniting = true
         ignition = viewModelScope.launch {
-            try { for (n in 1..SoundRepo.FULL) { SoundRepo.toStage(n); delay(STEP_MS) } } finally { igniting = false }
+            try { for (n in 1..SoundRepo.FULL) { SoundRepo.toStage(n); fx.play(CUES[n - 1]); delay(STEP_MS) } } finally { igniting = false }
         }
     }
 
-    fun shutDown() { ignition?.cancel(); SoundRepo.toStage(0) }
+    fun shutDown() { ignition?.cancel(); SoundRepo.toStage(0); fx.play(Cue.SHUTDOWN) }
 
     // ── Parlante ──
     fun setGuard(on: Boolean) = SoundRepo.editSpeaker { it.copy(guard = on) }
@@ -185,9 +195,9 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         pl.play()
     }
 
-    override fun onCleared() { SoundRepo.removeListener(sync); engine.release(); super.onCleared() }
+    override fun onCleared() { SoundRepo.removeListener(sync); engine.release(); fx.release(); super.onCleared() }
 
-    companion object { const val TAKES = 3; const val STEP_MS = 1100L }
+    companion object { const val TAKES = 3; const val STEP_MS = 1250L; private val CUES = listOf(Cue.LINK, Cue.SPEAKER, Cue.SOUND, Cue.POWER) }
 }
 
 data class CheckUi(val running: Boolean = false, val radio: Boolean = false, val done: Boolean = false)

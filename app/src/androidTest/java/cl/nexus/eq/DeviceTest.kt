@@ -141,7 +141,7 @@ class DeviceTest {
             Thread.sleep(1500); shot("2-puente-apagada")
             assertTrue(SystemEqBridge.sound.bypass)
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].ignite() }
-            Thread.sleep(2600); shot("2-puente-encendiendo")
+            Thread.sleep(2900); shot("2-puente-encendiendo")
             waitFor("no terminó de encender") { SoundRepo.powered && !SystemEqBridge.sound.bypass }
             Thread.sleep(2500); shot("2-puente-encendida")
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].runCheck() }

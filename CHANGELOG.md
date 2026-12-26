@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.0.0 — 2026-12-26 · Receptor estelar (versionCode 13)
+- **Diseño nuevo:** frente de receptor hi-fi de los 80 (aluminio cepillado, nogal, display fluorescente, agujas VU con inercia) sobre casco de nave, con núcleo de cristal que late con los graves. Diseño propio, sin marcas.
+- **Sonidos de encendido** sintetizados (`fx/ShipSynth`): carga, relé, servo, cristal, reactor y apagado. Se desactivan en Taller.
+- Mismo encendido en cuatro pasos, ahora con 1,25 s por paso.
+- Forja pasa a llamarse **Amplificador** y Órgano, **Ecualizador**. La lógica de audio y los datos guardados no cambian.
+- El diseño Catedral queda en el historial (v3.2.0).
+
 ## v3.2.0 — 2026-12-25 · Puente (versionCode 12)
 - **Puente:** pantalla única con cuatro sistemas en orden (enlace, parlante, sonido, fuerza) y un solo botón que indica el paso siguiente.
 - **Encendido por etapas** (`SoundRepo.stage`): original → correcciones del parlante → preset a media fuerza → completo. Encendido y apagado se recuerdan. Apagada suena el original, igualado en volumen.

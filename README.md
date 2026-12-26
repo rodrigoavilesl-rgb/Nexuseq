@@ -1,4 +1,4 @@
-# NEXUS.EQ v3.2.0 — Ecualizador y amplificador para Android
+# NEXUS.EQ v4.0.0 — Ecualizador y amplificador para Android
 
 App nativa en Kotlin y Jetpack Compose. Dos rutas de audio:
 
@@ -27,4 +27,4 @@ Requisito en el teléfono: Android 9 (API 28) o superior.
 - En Samsung desactiva Dolby Atmos y Adapt Sound para no apilar ecualizadores.
 - Quita la restricción de batería si el enlace se corta.
 
-Tipografías Grenze Gotisch, Cinzel y Alegreya Sans, licencia SIL OFL 1.1.
+Tipografías Michroma, Doto y Saira Semi Condensed, licencia SIL OFL 1.1.
