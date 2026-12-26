@@ -426,7 +426,7 @@ private fun CompareBar(vm: EqViewModel) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Say(if (on) "Suena el original" else "Mantén: original", if (on) Color.White else Nx.Text, 16, bold = true, lines = 1) }
+    ) { Say(if (on) "Suena el original" else "Mantén: oír original", if (on) Color.White else Nx.Text, 16, bold = true, lines = 1) }
 }
 
 @Composable

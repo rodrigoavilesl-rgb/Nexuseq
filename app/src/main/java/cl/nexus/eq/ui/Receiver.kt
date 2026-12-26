@@ -96,7 +96,7 @@ fun NeedleMeter(st: ReceiverState, high: Boolean, label: String, power: () -> Fl
             for (x in listOf(0.22f, 0.78f)) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6DC).copy(alpha = 0.95f * p), Color(0xFFFFC766).copy(alpha = 0.35f * p), Color.Transparent), Offset(r.width * x, r.height * 1.02f), r.width * 0.55f), r.width * 0.55f, Offset(r.width * x, r.height * 1.02f))
             drawRect(Brush.verticalGradient(listOf(Color(0x88502A08), Color.Transparent), 0f, r.height * 0.5f), alpha = 0.35f + 0.25f * (1 - p))
             val piv = Offset(r.center.x, r.height * 1.28f); val rad = r.height * 0.98f
-            fun ang(u: Float) = (-PI / 2 + (u - 0.5f) * 1.42f).toFloat()
+            fun ang(u: Float) = (-PI / 2 + (u - 0.5f) * 1.16f).toFloat()
             fun pt(u: Float, k: Float) = piv + Offset(rad * k * cos(ang(u)), rad * k * sin(ang(u)))
             val ink = lerp(Color(0xFF6E624D), Color(0xFF2A1E10), p); val red = lerp(Color(0xFF6B3426), Color(0xFFC22A12), p)
             fun arc(a: Float, b: Float, c: Color, w: Float) { val path = Path(); for (i in 0..16) { val q = pt(a + (b - a) * i / 16, 1f); if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y) }; drawPath(path, c, style = Stroke(w.dp.toPx())) }
