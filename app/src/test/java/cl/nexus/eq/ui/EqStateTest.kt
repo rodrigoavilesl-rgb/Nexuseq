@@ -102,7 +102,7 @@ class EqSettingsTest {
 
     @Test fun outOfRange_isClamped() {
         val s = EqSettings.fromJson("""{"bass":99,"amp":80,"space":900,"dynamics":"X","width":9}""")
-        assertEquals(12.0, s.bass, 0.0); assertEquals(12.0, s.amp, 0.0); assertEquals(100, s.space)
+        assertEquals(12.0, s.bass, 0.0); assertEquals(6.0, s.amp, 0.0); assertEquals(100, s.space)
         assertEquals(cl.nexus.eq.system.Dynamics.PURA, s.dynamics); assertEquals(2.0, s.dac.width, 0.0)
     }
 
