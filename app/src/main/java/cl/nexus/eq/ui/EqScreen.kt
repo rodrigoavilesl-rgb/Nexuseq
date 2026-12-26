@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -295,7 +296,8 @@ private fun Pilot(text: String, on: Boolean, color: Color = Nx.Lamp) = Row(Modif
     Say(text, if (on) Nx.Text else Color(0xFF8A7F6D), 13, Modifier.padding(start = 3.dp), lines = 1)
 }
 
-/** Un paso de la secuencia: palanca, nombre serigrafiado y su ventanilla iluminada. */
+/** Un paso de la secuencia: palanca, nombre serigrafiado y su ventanilla iluminada. El texto largo se desliza. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Station(num: Int, name: String, value: String, lit: Boolean, waiting: Boolean, onTap: () -> Unit, keys: @Composable () -> Unit) {
     val u by animateFloatAsState(if (lit) 1f else 0f, tween(140), label = name)
@@ -309,7 +311,7 @@ private fun Station(num: Int, name: String, value: String, lit: Boolean, waiting
             Modifier.weight(1f).height(34.dp).clip(Nx.CutSm).background(Nx.Glass)
                 .drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, Nx.Lamp.copy(alpha = 0.26f * u)))) }
                 .border(1.dp, Color(0xFF7D6F54), Nx.CutSm).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart,
-        ) { Say(value, if (lit) Nx.Glow else if (waiting) Nx.Lamp else Nx.Dim, 17, bold = true, lines = 1) }
+        ) { Say(value, if (lit) Nx.Glow else if (waiting) Nx.Lamp else Nx.Dim, 17, Modifier.basicMarquee(iterations = Int.MAX_VALUE), bold = true, lines = 1) }
         keys()
     }
 }

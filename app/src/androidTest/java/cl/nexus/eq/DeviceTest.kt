@@ -157,15 +157,15 @@ class DeviceTest {
             song("Tema uno", "Banda A"); waitFor("no llegó el aviso de Spotify") { SoundRepo.artist == "Banda A" }
             sc.onActivity { val vm = ViewModelProvider(it)[EqViewModel::class.java]; vm.pinArtist(true); vm.selectPreset(Presets.byId("doom")!!) }
             song("Tema dos", "Banda B"); waitFor("no volvió al sonido del parlante") { preset() == "death_metal" }
-            song("Tema tres", "Banda A"); waitFor("no puso el sonido del artista") { preset() == "doom" }
+            song("Una canción de nombre largo", "Banda A"); waitFor("no puso el sonido del artista") { preset() == "doom" }
             Thread.sleep(1500); shot("8-spotify")
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].pinArtist(false) }; assertEquals("death_metal", preset())
             // Notificación: las tres teclas.
             fun tap(a: String) = ctx.startService(Intent(ctx, SystemEqService::class.java).setAction(a))
             tap(SystemEqService.ACTION_CLEAN); waitFor("limpieza") { SystemEqBridge.sound.clean == 1 }
             tap(SystemEqService.ACTION_NEXT); waitFor("otro sonido") { preset() == "rock" }
-            ins.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close(); Thread.sleep(2500); shot("8-notificacion")
-            ins.uiAutomation.executeShellCommand("cmd statusbar collapse").close(); Thread.sleep(1000)
+            ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS); Thread.sleep(3000); shot("8-notificacion")
+            ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1000)
             tap(SystemEqService.ACTION_POWER); waitFor("apagar") { SystemEqBridge.sound.bypass }
             tap(SystemEqService.ACTION_POWER); waitFor("encender") { SoundRepo.powered }
             sc.onActivity { val vm = ViewModelProvider(it)[EqViewModel::class.java]; vm.setClean(0); vm.selectPreset(Presets.byId("death_metal")!!) }
