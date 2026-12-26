@@ -38,6 +38,29 @@ class SoundEngineTest {
         assertEquals(12.0, SoundEngine.plan(SoundState(preampDb = 6.0, autoPreamp = false, ampDb = 12.0)).inputGainDb, 0.0)
     }
 
+    /** Causa de la saturación de la v4: el refuerzo grave sumaba nivel sin descontarlo. */
+    @Test fun boosts_payForTheirOwnHeadroom() {
+        for (p in Presets.all) {
+            val plain = SoundEngine.plan(SoundState(p.filters)); val party = SoundEngine.plan(SoundState(p.filters, boost = 100, space = 100))
+            assertTrue("${p.id} ${peak(party)}", peak(party) <= -3.9); assertTrue(party.inputGainDb < plain.inputGainDb); assertFalse(party.compress)
+        }
+        assertTrue(EqMath.responseDb(SoundEngine.boostFilters(100), 48000.0).max() in 7.0..8.05); assertTrue(SoundEngine.boostFilters(0).isEmpty())
+    }
+
+    /** Cada paso de limpieza baja el tope de grave que SALE, igual para cualquier preset. */
+    @Test fun clean_holdsTheSameBassCeiling_onEveryPreset() {
+        for (p in Presets.all) {
+            assertEquals(null, SoundEngine.plan(SoundState(p.filters)).lowThresholdDb)
+            var last = SoundEngine.plan(SoundState(p.filters)).inputGainDb
+            for (c in 1..SoundEngine.MAX_CLEAN) {
+                val plan = SoundEngine.plan(SoundState(p.filters, clean = c))
+                val g = if (p.filters.isEmpty()) 0.0 else EqMath.responseDb(p.filters, 48000.0, doubleArrayOf(80.0))[0]
+                assertEquals(p.id, -9.0 - 3 * c, plan.lowThresholdDb!! + g, 1e-9); assertEquals(last - 1, plan.inputGainDb, 1e-9); last = plan.inputGainDb
+            }
+        }
+        val off = SoundEngine.plan(SoundState(Presets.byId("rock")!!.filters, clean = 3, bypass = true)); assertEquals(null, off.lowThresholdDb)
+    }
+
     @Test fun loudness_ofFlat6dBShelfEverywhere() = assertEquals(0.0, Loudness.gainDb(emptyList()), 0.0)
 
     @Test fun spectrum_putsToneInItsBand() {

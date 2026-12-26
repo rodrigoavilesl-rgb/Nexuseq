@@ -15,9 +15,8 @@ object SystemEqBridge {
     @Volatile var attenuationDb: Double = 0.0
     @Volatile var lastEvent: String = "sin eventos todavía"; private set
 
-    /** Virtualizer / BassBoost, fuerza 0..1000 como en Android. */
+    /** Virtualizer, fuerza 0..1000 como en Android. */
     @Volatile var spaceStrength: Int = 0; private set
-    @Volatile var bassStrength: Int = 0; private set
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
@@ -29,10 +28,9 @@ object SystemEqBridge {
 
     fun log(msg: String) { lastEvent = msg }
 
-    fun update(s: SoundState, space: Int, bass: Int) {
+    fun update(s: SoundState, space: Int) {
         sound = s
         spaceStrength = space.coerceIn(0, 1000)
-        bassStrength = bass.coerceIn(0, 1000)
         listeners.forEach { it() }
     }
 

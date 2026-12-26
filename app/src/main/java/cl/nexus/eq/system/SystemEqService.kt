@@ -22,6 +22,9 @@ import cl.nexus.eq.MainActivity
 import cl.nexus.eq.R
 import kotlin.math.abs
 
+/** Parte del plan que gobierna compresor y limitador. */
+private fun EnginePlan.dynamics() = listOf(compress, thresholdDb, ratio, makeupDb, limiterDb, lowThresholdDb)
+
 /** Engancha un DynamicsProcessing a cada sesión de audio que abre Spotify (u otra app permitida) y lo mantiene al día. */
 class SystemEqService : Service() {
     private class Fx(val dp: DynamicsProcessing, val map: BandMapper, val virt: Virtualizer?, val bass: BassBoost?) {
@@ -86,8 +89,9 @@ class SystemEqService : Service() {
         val config = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, MBC_CUTS.size, true, n, true,
         ).setPreferredFrameDuration(BandMapper.FRAME_MS).build()
-        val dp = DynamicsProcessing(0, session, config)
-        val fx = Fx(dp, map, runCatching { Virtualizer(0, session) }.getOrNull(), runCatching { BassBoost(0, session) }.getOrNull())
+        // Prioridad alta: si otra versión de NEXUS.EQ quedó instalada, manda esta y no se procesa dos veces.
+        val dp = DynamicsProcessing(PRIORITY, session, config)
+        val fx = Fx(dp, map, runCatching { Virtualizer(PRIORITY, session) }.getOrNull(), runCatching { BassBoost(PRIORITY, session) }.getOrNull())
         if (!apply(fx) || !accepted(fx)) { release(fx); error("motor rechazó $n bandas") }
         fx
     }.onFailure { SystemEqBridge.log("sesión $session · $bands bandas: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()
@@ -130,9 +134,9 @@ class SystemEqService : Service() {
     private fun apply(fx: Fx): Boolean {
         val bypass = SystemEqBridge.sound.bypass
         val space = if (bypass) 0 else SystemEqBridge.spaceStrength
-        val bass = if (bypass) 0 else SystemEqBridge.bassStrength
         fx.virt?.let { v -> runCatching { if (space > 0 && v.strengthSupported) v.setStrength(space.toShort()); v.enabled = space > 0 } }
-        fx.bass?.let { b -> runCatching { if (bass > 0 && b.strengthSupported) b.setStrength(bass.toShort()); b.enabled = bass > 0 } }
+        // El BassBoost de Android queda siempre apagado: el refuerzo grave va dentro del ecualizador, con su margen descontado.
+        fx.bass?.let { b -> runCatching { b.enabled = false } }
         return applyDp(fx)
     }
 
@@ -156,14 +160,17 @@ class SystemEqService : Service() {
         if (rising) dp.setInputGainAllChannelsTo(plan.inputGainDb.toFloat())
 
         val prev = fx.lastPlan
-        if (prev == null || prev.compress != plan.compress || prev.thresholdDb != plan.thresholdDb || prev.limiterDb != plan.limiterDb) {
-            val mbc = DynamicsProcessing.Mbc(true, plan.compress, MBC_CUTS.size)
-            for (i in MBC_CUTS.indices) mbc.setBand(
-                i,
-                DynamicsProcessing.MbcBand(
-                    plan.compress, MBC_CUTS[i], 15f, 180f, plan.ratio.toFloat(), plan.thresholdDb.toFloat(), 8f, -90f, 1f, 0f, plan.makeupDb.toFloat(),
-                ),
-            )
+        if (prev == null || prev.dynamics() != plan.dynamics()) {
+            val mbc = DynamicsProcessing.Mbc(true, plan.compress || plan.lowThresholdDb != null, MBC_CUTS.size)
+            for (i in MBC_CUTS.indices) {
+                val low = if (i == 0) plan.lowThresholdDb else null
+                val makeup = if (plan.compress) plan.makeupDb.toFloat() else 0f
+                mbc.setBand(i, when {
+                    low != null -> DynamicsProcessing.MbcBand(true, MBC_CUTS[i], 10f, 140f, 5f, (if (plan.compress) minOf(low, plan.thresholdDb) else low).toFloat(), 6f, -90f, 1f, 0f, makeup)
+                    plan.compress -> DynamicsProcessing.MbcBand(true, MBC_CUTS[i], 15f, 180f, plan.ratio.toFloat(), plan.thresholdDb.toFloat(), 8f, -90f, 1f, 0f, makeup)
+                    else -> DynamicsProcessing.MbcBand(true, MBC_CUTS[i], 15f, 180f, 1f, 0f, 0f, -90f, 1f, 0f, 0f)
+                })
+            }
             dp.setMbcAllChannelsTo(mbc)
             dp.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 90f, 10f, plan.limiterDb.toFloat(), 0f))
         }
@@ -207,6 +214,7 @@ class SystemEqService : Service() {
         const val PREFS = "nexus_eq"
         private const val CHANNEL_ID = "nexus_eq_system"
         private const val NOTIF_ID = 42
+        private const val PRIORITY = 100
         private val MBC_CUTS = floatArrayOf(120f, 800f, 5000f, 20000f)
         private val EXTERNAL = setOf(
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,

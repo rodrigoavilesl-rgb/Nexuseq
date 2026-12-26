@@ -96,7 +96,7 @@ object SoundRepo {
     private fun publish() {
         val s = speaker.settings
         val full = stage == FULL && !bypass
-        SystemEqBridge.update(sound(), if (full) s.space * 10 else 0, if (full) s.bassBoost * 10 else 0)
+        SystemEqBridge.update(sound(), if (full) s.space * 10 else 0)
         listeners.forEach { it() }
     }
 
@@ -107,10 +107,10 @@ object SoundRepo {
     fun staged(sp: Speaker, stage: Int, bypass: Boolean = false): SoundState {
         val s = sp.settings
         return when {
-            bypass || stage <= 1 -> s.sound(true, sp.fixes())
-            stage == 2 -> EqSettings(dac = s.dac).sound(extra = sp.fixes())
-            stage == 3 -> s.copy(strength = s.strength / 2, amp = 0.0).sound(extra = sp.fixes())
-            else -> s.sound(extra = sp.fixes())
+            bypass || stage <= 1 -> s.sound(true, sp.fixes(), sp.clean)
+            stage == 2 -> EqSettings(dac = s.dac).sound(extra = sp.fixes(), clean = sp.clean)
+            stage == 3 -> s.copy(strength = s.strength / 2, amp = 0.0, bassBoost = 0, space = 0).sound(extra = sp.fixes(), clean = sp.clean)
+            else -> s.sound(extra = sp.fixes(), clean = sp.clean)
         }
     }
 

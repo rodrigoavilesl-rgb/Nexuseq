@@ -21,6 +21,6 @@ class PresetReportTest {
         val out = File("build/reports/preset-table.md")
         out.parentFile.mkdirs()
         out.writeText(sb.toString())
-        assertEquals(53, sb.lines().count { it.startsWith("|") })
+        assertEquals(61, sb.lines().count { it.startsWith("|") })
     }
 }

@@ -18,7 +18,7 @@ data class Preset(
 )
 
 /**
- * Biblioteca v3. Reglas de diseño (verificadas en PresetsTest):
+ * Biblioteca v5. Reglas de diseño (verificadas en PresetsTest):
  *  - refuerzo máximo 7 dB (9 solo en Bass Extremo): deja margen y evita que «suene mejor» solo por volumen;
  *  - si un preset sube los graves con fuerza, 300 Hz queda plano o recortado para que no se embarre;
  *  - nada sobre +3 dB entre 2,5 y 5 kHz, la zona que más cansa el oído.
@@ -33,6 +33,8 @@ object Presets {
     const val SITUACION = "Situación"
     const val ESTUDIO = "Estudio"
     const val HIFI = "Hi-Fi / Hi-Res"
+    /** Curvas de la versión 2.5 tal como eran, para quien las prefiere. No siguen las reglas de arriba. */
+    const val CLASICOS = "Clásicos 2.5"
 
     private fun ls(f: Double, g: Double, q: Double = 0.7) = FilterSpec(LOWSHELF, f, g, q)
     private fun hs(f: Double, g: Double, q: Double = 0.7) = FilterSpec(HIGHSHELF, f, g, q)
@@ -156,6 +158,16 @@ object Presets {
             ls(150.0, 1.5, 0.5), hs(5000.0, -1.5, 0.5)),
         p("iso226_bajo_volumen", HIFI, "Bajo volumen (ISO 226)", "Devuelve los graves que el oído pierde a volumen bajo", "",
             ls(95.0, 5.8, 0.6), pk(300.0, -0.8), pk(3500.0, -1.0, 0.8), hs(10000.0, 2.5)),
+
+        // ── Clásicos 2.5 ────────────────────────────────────────────────────
+        p("v25_rock", CLASICOS, "Rock 2.5", "Pegada en medios y presencia", "", ls(80.0, 3.0), pk(400.0, -1.5), pk(3500.0, 2.0), hs(10000.0, 2.0)),
+        p("v25_metal", CLASICOS, "Metal 2.5", "Graves firmes, medios recortados, ataque y brillo", "", ls(80.0, 3.0), pk(400.0, -3.0), pk(3500.0, 2.5), hs(8000.0, 3.0)),
+        p("v25_electronica", CLASICOS, "Electrónica 2.5", "Sub potente, agudos abiertos", "", ls(60.0, 4.5), pk(250.0, -2.0, 1.2), hs(9000.0, 2.5)),
+        p("v25_hiphop", CLASICOS, "Hip-hop 2.5", "Bombo profundo y voz adelante", "", ls(70.0, 5.5), pk(250.0, -1.5), pk(3000.0, 1.5), hs(10000.0, 1.5)),
+        p("v25_bass_boost", CLASICOS, "Bass Boost 2.5", "Realce de graves con cuerpo", "", ls(110.0, 7.0)),
+        p("v25_bass_extremo", CLASICOS, "Bass Extremo 2.5", "Sub y graves muy potentes, medios limpios", "", ls(120.0, 8.0), pk(50.0, 2.5), pk(300.0, -2.0)),
+        p("v25_ruta", CLASICOS, "Ruta 2.5", "Compensa ruido de rodado y motor", "", ls(80.0, 5.0), pk(250.0, -1.0), pk(2500.0, 2.0, 0.9), hs(8000.0, 3.0)),
+        p("v25_loudness", CLASICOS, "Loudness 2.5", "Graves y agudos compensados", "", ls(100.0, 5.0), pk(3000.0, -1.0, 0.8), hs(8000.0, 4.0)),
     )
 
     val categories: List<String> = all.map { it.category }.distinct()

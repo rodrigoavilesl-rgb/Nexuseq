@@ -12,15 +12,15 @@ class PresetsTest {
     private fun resp(id: String, f: Double, fs: Double = 48000.0) =
         EqMath.responseDb(Presets.byId(id)!!.filters, fs, doubleArrayOf(f))[0]
 
-    @Test fun fiftyOnePresetsWithUniqueIds() {
-        assertEquals(51, Presets.all.size)
-        assertEquals(51, Presets.all.map { it.id }.toSet().size)
+    @Test fun fiftyNinePresetsWithUniqueIds() {
+        assertEquals(59, Presets.all.size)
+        assertEquals(59, Presets.all.map { it.id }.toSet().size)
     }
 
     /** Reglas de diseño declaradas en Presets. */
     @Test fun designRules_hold() {
         val grid = EqMath.logGrid(1024, 20.0, 20000.0)
-        for (p in Presets.all) {
+        for (p in Presets.all.filter { it.category != Presets.CLASICOS }) { // las curvas 2.5 se guardan tal como eran
             val r = EqMath.responseDb(p.filters, 48000.0, grid)
             assertTrue("${p.id} pico ${r.max()}", r.max() <= if (p.id == "bass_extremo") 9.0 else 7.0)
             if (resp(p.id, 50.0) >= 4.0) assertTrue("${p.id} barro ${resp(p.id, 300.0)}", resp(p.id, 300.0) <= 0.5)

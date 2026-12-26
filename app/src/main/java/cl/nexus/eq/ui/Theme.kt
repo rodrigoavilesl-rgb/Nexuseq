@@ -1,6 +1,5 @@
 package cl.nexus.eq.ui
 
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -21,42 +20,39 @@ import java.util.Random
 import kotlin.math.sin
 
 /**
- * Receptor estelar: frente de aluminio cepillado y nogal de un equipo hi-fi de los 80, montado en el casco
- * blindado de una nave. Verde agua = display encendido; ámbar = lámpara o aviso.
+ * Equipo hi-fi de alta gama de los 70 y 80: mueble de nogal, frente de aluminio champaña y vidrio negro con luz de
+ * ampolleta. La única nota futurista es [Beam], un haz frío que dibuja el sonido sobre el dial.
  */
 object Nx {
-    val Void = Color(0xFF07090B)
-    val Hull = Color(0xFF1B1F23)
-    val HullHi = Color(0xFF31383D)
-    val HullLo = Color(0xFF0F1214)
-    val Steel = Color(0xFF98A2A8)
-    val SteelHi = Color(0xFFE8ECEC)
-    val SteelLo = Color(0xFF485157)
-    val Text = Color(0xFFECEFEE)
-    val Dim = Color(0xFFA6B0B4)
-    val Glow = Color(0xFF74F5E4)
-    val GlowLo = Color(0xFF0E3B3D)
-    val Lamp = Color(0xFFFFB350)
-    val Alert = Color(0xFFFF7A5C)
-    val Plasma = Color(0xFF4D8DFF)
-    /** Vidrio de display apagado. */
-    val Glass = Color(0xFF05100F)
-    val Alu = Color(0xFFCFCABD)
-    val AluHi = Color(0xFFECE8DD)
-    val AluLo = Color(0xFF8F8A7D)
-    val Ink = Color(0xFF1C1E1F)
-    val InkDim = Color(0xFF4A4A44)
+    val Void = Color(0xFF0B0908)
+    val Hull = Color(0xFF1C1917)
+    val HullHi = Color(0xFF2A2623)
+    val HullLo = Color(0xFF141210)
+    val Steel = Color(0xFFB3A892)
+    val SteelHi = Color(0xFFF3EBDA)
+    val SteelLo = Color(0xFF5C5345)
+    val Text = Color(0xFFF1EADC)
+    val Dim = Color(0xFFB8AE9D)
+    /** Luz de ampolleta: todo lo encendido. */
+    val Glow = Color(0xFFFFD28A)
+    val GlowLo = Color(0xFF4A3516)
+    val Lamp = Color(0xFFFFB04A)
+    val Alert = Color(0xFFFF8468)
+    /** Haz frío: curva y espectro. */
+    val Beam = Color(0xFF8DEBFF)
+    val Glass = Color(0xFF080706)
+    val Ink = Color(0xFF241F18)
+    val InkDim = Color(0xFF5F5441)
 
-    val Cut = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+    val Cut = RoundedCornerShape(4.dp)
     val CutSm = RoundedCornerShape(3.dp)
 
-    val SteelEdge: Brush = Brush.verticalGradient(listOf(Color(0xFF6C767C), Color(0xFF2A3034), Color(0xFF4A5358)))
-    val AluFace: Brush = Brush.verticalGradient(listOf(AluHi, Alu, Color(0xFFB9B4A6)))
-    val SteelFace: Brush = Brush.verticalGradient(listOf(Color(0xFFF1F3F2), Color(0xFFB9C0C3), Color(0xFF858E93)))
-    val GlowFace: Brush = Brush.verticalGradient(listOf(Color(0xFF1C6C70), Color(0xFF0F4448), Color(0xFF082A2D)))
+    val SteelEdge: Brush = Brush.verticalGradient(listOf(Color(0xFF9A8B6C), Color(0xFF4B4232), Color(0xFF6F6349)))
+    val AluFace: Brush = Brush.verticalGradient(listOf(Color(0xFFF3E9D3), Color(0xFFDDD0B4), Color(0xFFCBBC9C)))
+    val SteelFace: Brush = Brush.verticalGradient(listOf(Color(0xFFF8F0DF), Color(0xFFD6C9AE), Color(0xFFA99A7B)))
+    val GlowFace: Brush = Brush.verticalGradient(listOf(Color(0xFF7A5420), Color(0xFF533613), Color(0xFF35220B)))
 
-    val Panel = FontFamily(Font(R.font.panel, FontWeight.Normal))
-    val Matrix = FontFamily(Font(R.font.matriz, FontWeight.Black))
+    val Panel = FontFamily(Font(R.font.panel, FontWeight.Normal), Font(R.font.panel_bold, FontWeight.Bold))
     val Body = FontFamily(Font(R.font.cuerpo, FontWeight.Normal), Font(R.font.cuerpo_bold, FontWeight.Bold))
 
     private fun tile(w: Int, h: Int, px: (Int, Int) -> Int): ShaderBrush {
@@ -78,7 +74,7 @@ object Nx {
             val u = (x + 5 * sin(y * 0.0123 * 2) + 2.5 * sin(y * 0.0491)).let { ((it % 64) + 64) % 64 }
             val a = g[u.toInt()]; val b = g[(u.toInt() + 1) % 64]; val k = a + (b - a) * (u % 1.0)
             val l = 0.55 + 0.55 * k
-            (0xFF shl 24) or ((88 * l).toInt() shl 16) or ((50 * l).toInt() shl 8) or (29 * l).toInt()
+            (0xFF shl 24) or ((118 * l).toInt() shl 16) or ((66 * l).toInt() shl 8) or (36 * l).toInt()
         }
     }
 }

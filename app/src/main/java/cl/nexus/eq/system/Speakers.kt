@@ -24,6 +24,8 @@ data class Speaker(
     val calibration: List<FilterSpec> = emptyList(),
     val calibrated: Boolean = true,
     val settings: EqSettings = EqSettings(),
+    /** Limpieza de graves, 0..4. Se sube cuando el parlante satura. */
+    val clean: Int = 0,
 ) {
     /** Correcciones del parlante, aparte del preset: calibración medida y protección de graves. */
     fun fixes(): List<FilterSpec> = (if (calibrated) calibration else emptyList()) + if (guard) guardFilters(floorHz) else emptyList()
@@ -39,15 +41,18 @@ fun guardFilters(floorHz: Double): List<FilterSpec> {
 }
 
 /** Punto de partida según el nombre Bluetooth. Los pisos vienen de fichas de fabricante o tienda: son referenciales. */
-data class Hint(val floorHz: Double, val presetId: String)
+data class Hint(val floorHz: Double, val presetId: String, val clean: Int = 0)
 
 fun hintFor(name: String): Hint? {
     val n = name.lowercase().replace(Regex("[^a-z0-9]"), "")
     return when {
         "mifa" in n -> Hint(60.0, "thrash")
-        "bass400" in n -> Hint(50.0, "death_metal")
-        "blik" in n && ("bassone" in n || "bassgo" in n || "cube" in n) -> Hint(80.0, "parlante_pequeno")
-        "blik" in n -> Hint(80.0, "rock")
+        "bass400" in n -> Hint(50.0, "death_metal", 1)
+        "powerboost" in n -> Hint(50.0, "rock", 1)
+        "hypebass" in n -> Hint(110.0, "rock", 1)
+        "rockwood" in n -> Hint(100.0, "rock", 1)
+        "blik" in n && ("bassone" in n || "bassgo" in n || "cube" in n) -> Hint(80.0, "parlante_pequeno", 1)
+        "blik" in n -> Hint(80.0, "rock", 1)
         "a789" in n -> null // radio del auto: depende de los parlantes y filtros del vehículo
         "aiwa" in n || "aws" in n -> Hint(80.0, "rock")
         "zealot" in n -> Hint(90.0, "parlante_pequeno")
@@ -86,8 +91,8 @@ class SpeakerBook(private val kv: KeyValueStore) {
         val p = h?.let { Presets.byId(it.presetId) }
         // Sin pista conserva el último ajuste, pero sin refuerzos que otro parlante quizá no aguante.
         val s = if (p != null) EqSettings(presetId = p.id, presetName = p.name, base = p.filters, dac = current.settings.dac)
-        else current.settings.copy(amp = 0.0, bassBoost = 0)
-        return Speaker(id, r.name, r.kind, h?.floorHz ?: 60.0, guard = h != null, settings = s)
+        else current.settings.copy(amp = 0.0, bassBoost = 0, space = 0)
+        return Speaker(id, r.name, r.kind, h?.floorHz ?: 60.0, guard = h != null, settings = s, clean = h?.clean ?: 0)
     }
 
     fun update(s: Speaker) { current = s; save() }
@@ -101,7 +106,7 @@ class SpeakerBook(private val kv: KeyValueStore) {
     }
 
     private fun encode(s: Speaker) = JSONObject().put("id", s.id).put("name", s.name).put("kind", s.kind.name).put("floor", s.floorHz)
-        .put("guard", s.guard).put("calibrated", s.calibrated).put("settings", s.settings.toJson())
+        .put("guard", s.guard).put("calibrated", s.calibrated).put("clean", s.clean).put("settings", s.settings.toJson())
         .put("cal", JSONArray().also { a -> s.calibration.forEach { a.put(JSONObject().put("f", it.freq).put("g", it.gainDb).put("q", it.q)) } })
 
     private fun decode(o: JSONObject): Speaker {
@@ -110,6 +115,8 @@ class SpeakerBook(private val kv: KeyValueStore) {
             o.getString("id"), o.getString("name"), RouteKind.valueOf(o.getString("kind")), o.optDouble("floor", 60.0).coerceIn(FLOOR_MIN, FLOOR_MAX),
             o.optBoolean("guard"), List(c.length()) { i -> c.getJSONObject(i).let { FilterSpec(FilterType.PEAKING, it.getDouble("f"), it.getDouble("g"), it.getDouble("q")) } },
             o.optBoolean("calibrated", true), EqSettings.fromJson(o.optString("settings")),
+            // Los guardados por versiones anteriores a la 5.0 parten con la limpieza que sugiere su modelo.
+            o.optInt("clean", hintFor(o.getString("name"))?.clean ?: 0).coerceIn(0, SoundEngine.MAX_CLEAN),
         )
     }
 

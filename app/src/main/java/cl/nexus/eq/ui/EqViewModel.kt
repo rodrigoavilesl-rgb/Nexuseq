@@ -88,7 +88,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun set(n: EqSettings) = SoundRepo.edit { n }
 
-    fun totalDb(): Double = SoundEngine.plan(s.sound(extra = speaker.fixes()), SystemEqBridge.attenuationDb).inputGainDb
+    fun totalDb(): Double = SoundEngine.plan(s.sound(extra = speaker.fixes(), clean = speaker.clean), SystemEqBridge.attenuationDb).inputGainDb
 
     fun compare(on: Boolean) = SoundRepo.compare(on)
 
@@ -107,6 +107,14 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun shutDown() { ignition?.cancel(); SoundRepo.toStage(0); fx.play(Cue.SHUTDOWN) }
 
     // ── Parlante ──
+    fun setClean(n: Int) = SoundRepo.editSpeaker { it.copy(clean = n.coerceIn(0, SoundEngine.MAX_CLEAN)) }
+
+    /** Modo fiesta de la 2.5, ahora con su nivel descontado. Un segundo toque lo quita. */
+    val party: Boolean get() = s.bassBoost == 60 && s.space == 60 && s.amp == 3.0
+    fun setParty(on: Boolean) = set(if (on) s.copy(bassBoost = 60, space = 60, amp = 3.0) else s.copy(bassBoost = 0, space = 0, amp = 0.0))
+
+    /** Versiones viejas instaladas: se enganchan a la misma música. */
+    val rivals: List<String> = listOf("cl.nexus.eq.v2", "cl.nexus.eq").filter { runCatching { app.packageManager.getPackageInfo(it, 0) }.isSuccess }
     fun setGuard(on: Boolean) = SoundRepo.editSpeaker { it.copy(guard = on) }
     fun setFloor(hz: Double) = SoundRepo.editSpeaker { it.copy(floorHz = ((hz / 5).roundToInt() * 5.0).coerceIn(SpeakerBook.FLOOR_MIN, SpeakerBook.FLOOR_MAX)) }
     fun useCalibration(on: Boolean) = SoundRepo.editSpeaker { it.copy(calibrated = on) }

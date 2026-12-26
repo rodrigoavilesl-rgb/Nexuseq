@@ -136,6 +136,9 @@ class DeviceTest {
             Thread.sleep(3500)
             assertEquals("el motor rechazó un cambio: ${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount)
             shot("1-nave-enlazada")
+            sc.onActivity { val vm = ViewModelProvider(it)[EqViewModel::class.java]; vm.setParty(true); vm.setClean(2) }
+            Thread.sleep(1500); shot("1-fiesta-limpieza"); assertEquals("${SystemEqBridge.lastEvent}", 1, SystemEqBridge.sessionCount); assertEquals(60, SystemEqBridge.sound.boost)
+            sc.onActivity { val vm = ViewModelProvider(it)[EqViewModel::class.java]; vm.setParty(false); vm.setClean(0) }
             // Encendido por pasos: cada etapa cambia lo que suena.
             sc.onActivity { ViewModelProvider(it)[EqViewModel::class.java].shutDown() }
             Thread.sleep(1500); shot("2-puente-apagada")

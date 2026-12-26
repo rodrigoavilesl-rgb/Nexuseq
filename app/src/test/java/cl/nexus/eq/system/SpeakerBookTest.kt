@@ -43,6 +43,16 @@ class SpeakerBookTest {
         b.arrive(bt("Parlante raro")); assertEquals("doom", b.current.settings.presetId); assertEquals(0.0, b.current.settings.amp, 0.0); assertEquals(0, b.current.settings.bassBoost); assertFalse(b.current.guard)
     }
 
+    /** Un Blik guardado por la 4.0 no traía limpieza: parte con la que sugiere su modelo y conserva lo demás. */
+    @Test fun oldBook_getsCleanFromTheModel_andKeepsWhatTheUserSets() {
+        val old = { n: String -> """[{"id":"BLUETOOTH:$n","name":"$n","kind":"BLUETOOTH","floor":70,"guard":true,"settings":"${EqSettings(presetId = "doom", amp = 12.0).toJson().replace("\"", "\\\"")}"}]""" }
+        for ((n, c) in listOf("BLIK-POWERBOOST" to 1, "Mifa_A90" to 0)) {
+            val kv = Mem(); kv.putString("speakers_v31", old(n)); kv.putString("speaker_last", "BLUETOOTH:$n")
+            val b = SpeakerBook(kv); assertEquals(n, b.current.name); assertEquals(c, b.current.clean); assertEquals(70.0, b.current.floorHz, 0.0); assertEquals(6.0, b.current.settings.amp, 0.0)
+            b.update(b.current.copy(clean = 3)); assertEquals(3, SpeakerBook(kv).current.clean); assertEquals(3, SoundRepo.staged(b.current, 4).clean); assertEquals(3, SoundRepo.staged(b.current, 2).clean)
+        }
+    }
+
     @Test fun corruptBook_startsClean() { val kv = Mem(); kv.putString("speakers_v31", "{no"); assertEquals(SpeakerBook.PHONE_ID, SpeakerBook(kv).current.id) }
 
     @Test fun guard_sparesTheFloor_andCutsBelow() {

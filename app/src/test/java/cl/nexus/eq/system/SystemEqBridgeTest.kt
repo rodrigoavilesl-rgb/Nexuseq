@@ -8,13 +8,12 @@ class SystemEqBridgeTest {
         var calls = 0
         val l: () -> Unit = { calls++ }
         SystemEqBridge.addListener(l)
-        SystemEqBridge.update(SoundState(ampDb = 6.0), 5000, -20)
+        SystemEqBridge.update(SoundState(ampDb = 6.0), 5000)
         assertEquals(6.0, SystemEqBridge.sound.ampDb, 0.0)
         assertEquals(1000, SystemEqBridge.spaceStrength)
-        assertEquals(0, SystemEqBridge.bassStrength)
         assertEquals(1, calls)
         SystemEqBridge.removeListener(l)
-        SystemEqBridge.update(SoundState(), 0, 0)
+        SystemEqBridge.update(SoundState(), 0)
         assertEquals(1, calls)
     }
 

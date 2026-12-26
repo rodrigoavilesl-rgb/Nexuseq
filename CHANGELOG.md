@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.0.0 — 2026-12-26 · Fusión 2.5 + 3.1 (versionCode 14)
+**Causa de la saturación.** El refuerzo grave usaba el `BassBoost` de Android, que suma nivel sin que el margen automático lo descuente; en simulación llegaba a +6 dB sobre el tope y recortaba 25 % de las muestras. Ese refuerzo y el amplificador sobreviven al cambio de preset y el Puente no lo mostraba. Los presets solos no recortan (v2.5, v3 y v4: 0 %).
+- **Refuerzo grave propio**, dentro de las 96 bandas y con margen descontado. El `BassBoost` de Android queda siempre apagado.
+- **Limpieza por parlante (0 a 4):** control dinámico bajo 120 Hz que fija el mismo tope de grave de salida para cualquier preset, y 1 dB menos por paso. Tecla «¿Satura? Limpiar» en el Puente. Los Blik parten en 1.
+- Amplificador hasta +6 dB (antes +12) con limitador a −13 dB; 1 dB de margen extra en todo preset.
+- Prioridad sobre versiones viejas instaladas, y aviso para desinstalarlas.
+- De la 2.5: **Modo fiesta** (ahora sin recorte) y sus ocho curvas en **Clásicos 2.5**. De la 3.1: perfil por parlante, protección y calibración.
+- **Frente nuevo:** mueble de nogal, aluminio champaña, vúmetros de luz cálida, dial de sintonía y perilla de fuerza. Luz piloto «Refuerzo».
+
 ## v4.0.0 — 2026-12-26 · Receptor estelar (versionCode 13)
 - **Diseño nuevo:** frente de receptor hi-fi de los 80 (aluminio cepillado, nogal, display fluorescente, agujas VU con inercia) sobre casco de nave, con núcleo de cristal que late con los graves. Diseño propio, sin marcas.
 - **Sonidos de encendido** sintetizados (`fx/ShipSynth`): carga, relé, servo, cristal, reactor y apagado. Se desactivan en Taller.

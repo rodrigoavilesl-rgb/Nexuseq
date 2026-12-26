@@ -11,17 +11,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-const val MAX_AMP_DB = 12.0
+/** Sobre +6 dB el limitador ya solo aplasta: no suena más fuerte, suena peor. */
+const val MAX_AMP_DB = 6.0
 const val AMP_STEP_DB = 0.5
 
-/** Limita el amplificador al rango 0..+12 dB. */
+/** Limita el amplificador al rango 0..+6 dB. */
 fun clampAmp(db: Double): Double = db.coerceIn(0.0, MAX_AMP_DB)
 
 /** Redondea al paso de 0.5 dB dentro del rango. */
 fun snapAmp(db: Double): Double = clampAmp((db / AMP_STEP_DB).roundToInt() * AMP_STEP_DB)
 
 /** Ganancia total de entrada: preamp (auto o manual) + amplificador, con tope de +12 dB. */
-fun totalGainDb(preampDb: Double, ampDb: Double): Double = (preampDb + ampDb).coerceAtMost(MAX_AMP_DB)
+fun totalGainDb(preampDb: Double, ampDb: Double): Double = (preampDb + ampDb).coerceAtMost(12.0)
 
 /** Redondea el tono rápido a pasos de 0.5 dB dentro de ±12. */
 fun snapTone(db: Double): Double = ((db / 0.5).roundToInt() * 0.5).coerceIn(-12.0, 12.0)
@@ -67,7 +68,11 @@ data class EqSettings(
     fun chain(): List<FilterSpec> = buildChain(base.map { it.copy(gainDb = (it.gainDb * strength / 100).coerceIn(-15.0, 12.0)) }, bands.toDoubleArray(), MAX_FILTERS, toneFilters(bass, mid, treble))
 
     /** [extra]: correcciones del parlante; no gastan el cupo de filtros del usuario. */
-    fun sound(bypass: Boolean = false, extra: List<FilterSpec> = emptyList()) = SoundState(chain() + extra, manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass)
+    fun sound(bypass: Boolean = false, extra: List<FilterSpec> = emptyList(), clean: Int = 0) =
+        SoundState(chain() + extra, manualPreamp, autoPreamp, amp, dynamics, adaptive, bypass, clean, bassBoost, space)
+
+    /** Hay algo sumando nivel además del preset. Sobrevive al cambio de preset, por eso se avisa en el Puente. */
+    val boosted: Boolean get() = amp > 0 || bassBoost > 0 || space > 0
 
     fun toJson(): String = JSONObject()
         .put("v", 3).put("presetId", presetId).put("presetName", presetName)

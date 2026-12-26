@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -23,34 +22,25 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import java.util.Random
+import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.sin
 
 const val SPECTRUM_BANDS = 24
 
-private val stars = Random(12).let { r -> List(70) { Triple(r.nextFloat(), r.nextFloat(), 0.4f + r.nextFloat()) } }
-
-/** Interior de la nave: casco oscuro, malla hexagonal y una ventana de estrellas arriba. */
-fun Modifier.hull(): Modifier = drawBehind {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF0A0F16), Color(0xFF0B0E10), Color(0xFF111518))))
-    for ((x, y, s) in stars) drawCircle(Color.White.copy(alpha = 0.10f + 0.25f * s * (1 - y)), s * 0.9.dp.toPx(), Offset(x * size.width, y * size.height * 0.5f))
-    val r = 22.dp.toPx(); val w = r * 1.732f
-    var row = 0; var y = size.height * 0.45f
-    while (y < size.height + r) {
-        var x = if (row % 2 == 0) 0f else w / 2
-        val a = 0.05f * ((y - size.height * 0.45f) / (size.height * 0.55f)).coerceIn(0f, 1f)
-        while (x < size.width + w) {
-            val p = Path(); for (i in 0..5) { val t = PI / 3 * i + PI / 6; val px = x + r * cos(t).toFloat(); val py = y + r * sin(t).toFloat(); if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
-            p.close(); drawPath(p, Nx.Steel.copy(alpha = a), style = Stroke(1.dp.toPx())); x += w
-        }
-        y += r * 1.5f; row++
-    }
+/** La pieza a oscuras alrededor del equipo, con la luz tibia que él mismo echa. */
+fun Modifier.room(): Modifier = drawBehind {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF17120E), Color(0xFF0D0A08))))
+    drawCircle(Brush.radialGradient(listOf(Nx.Lamp.copy(alpha = 0.10f), Color.Transparent), Offset(size.width / 2, size.height * 0.3f), size.width), size.width, Offset(size.width / 2, size.height * 0.3f))
 }
 
 /** Estado físico del frente: agujas y barras con inercia propia. */
@@ -86,115 +76,82 @@ fun rememberReceiver(levels: () -> FloatArray, power: () -> Float, animate: Bool
     return st
 }
 
-/** Ventana de vidrio hundida en el aluminio. */
-fun DrawScope.glassWindow(r: Rect, light: Float, tint: Color = Nx.Glow) {
-    val c = CornerRadius(5.dp.toPx())
-    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF55524A), Color(0xFFF7F4EA)), r.top - 2.dp.toPx(), r.bottom + 2.dp.toPx()), r.topLeft - Offset(2.dp.toPx(), 2.dp.toPx()), Size(r.width + 4.dp.toPx(), r.height + 4.dp.toPx()), CornerRadius(7.dp.toPx()))
-    drawRoundRect(Nx.Glass, r.topLeft, r.size, c)
-    drawRoundRect(Brush.radialGradient(listOf(tint.copy(alpha = 0.16f * light), Color.Transparent), r.center, r.width * 0.6f), r.topLeft, r.size, c)
+/** Ventana de vidrio negro hundida en el aluminio. */
+fun DrawScope.glassWindow(r: Rect) {
+    val m = 2.dp.toPx()
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6B5F47), Color(0xFFFFFAEE)), r.top - m, r.bottom + m), r.topLeft - Offset(m, m), Size(r.width + 2 * m, r.height + 2 * m), CornerRadius(5.dp.toPx()))
+    drawRoundRect(Nx.Glass, r.topLeft, r.size, CornerRadius(4.dp.toPx()))
 }
 
-/** Analizador fluorescente: segmentos con retención de pico y rejilla tenue siempre visible, como en un display apagado. */
+/** Vúmetro grande de aguja, esfera crema iluminada por dos ampolletas desde abajo. Escala relativa, 0 a 100. */
 @Composable
-fun FluoroSpectrum(st: ReceiverState, shape: FloatArray, power: () -> Float, modifier: Modifier) {
+fun NeedleMeter(st: ReceiverState, high: Boolean, label: String, power: () -> Float, modifier: Modifier) {
+    val tm = rememberTextMeasurer()
     Canvas(modifier) {
         st.sec
-        val p = power(); val n = SPECTRUM_BANDS; val rows = 12
-        val cw = size.width / n; val rh = size.height / rows; val live = st.bars.any { it > 0.03f }
-        for (i in 0 until n) for (k in 0 until rows) {
-            val u = (k + 1f) / rows
-            // Sin música dibuja la curva del ecualizador, tenue: no finge espectro.
-            val on = if (live) st.bars[i] >= u - 0.5f / rows else shape[i] >= u
-            val c = if (k >= rows - 2) Nx.Alert else if (k >= rows - 4) Nx.Lamp else Nx.Glow
-            val peak = live && (st.peaks[i] * rows).toInt() == k && st.peaks[i] > 0.05f
-            val a = if (on) p * (if (live) 1f else 0.30f) else if (peak) p * 0.9f else 0.07f
-            drawRect(c.copy(alpha = a.coerceAtLeast(0.07f)), Offset(i * cw + cw * 0.12f, size.height - (k + 1) * rh + rh * 0.2f), Size(cw * 0.76f, rh * 0.62f))
-        }
-        if (p > 0.05f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Nx.Glow.copy(alpha = 0.10f * p))), blendMode = BlendMode.Plus)
-    }
-}
-
-/** Vúmetro de aguja con luz fría de fondo. */
-@Composable
-fun NeedleMeter(st: ReceiverState, high: Boolean, power: () -> Float, modifier: Modifier) {
-    Canvas(modifier) {
-        st.sec
-        val p = power(); val v = (if (high) st.high else st.low).coerceIn(-0.03f, 1.06f)
-        val r = Rect(2.dp.toPx(), 2.dp.toPx(), size.width - 2.dp.toPx(), size.height - 2.dp.toPx())
-        glassWindow(r, 0f)
-        val face = lerp(Color(0xFF1B2226), Color(0xFFBFE6F2), p)
+        val p = power(); val v = (if (high) st.high else st.low).coerceIn(-0.03f, 1.05f)
+        val r = Rect(0f, 0f, size.width, size.height); val cr = CornerRadius(3.dp.toPx())
         clipRect(r.left, r.top, r.right, r.bottom) {
-            drawRoundRect(Brush.radialGradient(listOf(lerp(face, Color.White, 0.55f * p), face, lerp(Color(0xFF0C1012), Color(0xFF3F8FB0), p)), Offset(r.center.x, r.bottom), r.width * 0.85f), r.topLeft, r.size, CornerRadius(5.dp.toPx()))
-            val piv = Offset(r.center.x, r.bottom + r.height * 0.42f); val rad = r.height * 1.16f
-            fun ang(u: Float) = (-PI / 2 + (u - 0.5f) * 1.22f).toFloat()
+            drawRoundRect(lerp(Color(0xFF2A241B), Color(0xFFF2D9A4), p), r.topLeft, r.size, cr)
+            for (x in listOf(0.22f, 0.78f)) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6DC).copy(alpha = 0.95f * p), Color(0xFFFFC766).copy(alpha = 0.35f * p), Color.Transparent), Offset(r.width * x, r.height * 1.02f), r.width * 0.55f), r.width * 0.55f, Offset(r.width * x, r.height * 1.02f))
+            drawRect(Brush.verticalGradient(listOf(Color(0x88502A08), Color.Transparent), 0f, r.height * 0.5f), alpha = 0.35f + 0.25f * (1 - p))
+            val piv = Offset(r.center.x, r.height * 1.28f); val rad = r.height * 0.98f
+            fun ang(u: Float) = (-PI / 2 + (u - 0.5f) * 1.42f).toFloat()
             fun pt(u: Float, k: Float) = piv + Offset(rad * k * cos(ang(u)), rad * k * sin(ang(u)))
-            val ink = lerp(Color(0xFF58646A), Color(0xFF14202A), p); val red = lerp(Color(0xFF5E3830), Color(0xFFD0321C), p)
-            for ((a, b, c, w) in listOf(Q(0f, 0.74f, ink, 1.4f), Q(0.74f, 1f, red, 4f))) {
-                val path = Path(); for (i in 0..16) { val q = pt(a + (b - a) * i / 16, 1f); if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y) }
-                drawPath(path, c, style = Stroke(w.dp.toPx()))
-            }
-            for (i in 0..12) { val u = i / 12f; drawLine(if (u > 0.74f) red else ink, pt(u, 1f), pt(u, if (i % 3 == 0) 1.13f else 1.07f), (if (i % 3 == 0) 1.8f else 1f).dp.toPx()) }
-            val tip = pt(v, 1.10f)
-            drawLine(Color.Black.copy(alpha = 0.25f), piv + Offset(3.dp.toPx(), 3.dp.toPx()), tip + Offset(3.dp.toPx(), 3.dp.toPx()), 1.6.dp.toPx(), StrokeCap.Round)
-            drawLine(lerp(Color(0xFF8C969A), Color(0xFF10181C), p), piv, tip, 1.6.dp.toPx(), StrokeCap.Round)
-            drawCircle(Color(0xFF14181A), r.height * 0.13f, Offset(r.center.x, r.bottom + r.height * 0.02f))
-            drawPath(Path().apply { moveTo(r.left, r.top); lineTo(r.left + r.width * 0.55f, r.top); lineTo(r.left + r.width * 0.25f, r.bottom); lineTo(r.left, r.bottom); close() }, Color.White.copy(alpha = 0.06f))
+            val ink = lerp(Color(0xFF6E624D), Color(0xFF2A1E10), p); val red = lerp(Color(0xFF6B3426), Color(0xFFC22A12), p)
+            fun arc(a: Float, b: Float, c: Color, w: Float) { val path = Path(); for (i in 0..16) { val q = pt(a + (b - a) * i / 16, 1f); if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y) }; drawPath(path, c, style = Stroke(w.dp.toPx())) }
+            arc(0f, 0.8f, ink, 1.2f); arc(0.8f, 1f, red, 3.4f)
+            for (i in 0..20) { val u = i / 20f; val big = i % 4 == 0; drawLine(if (u > 0.79f) red else ink, pt(u, 1f), pt(u, if (big) 1.075f else 1.04f), (if (big) 1.6f else 0.9f).dp.toPx()) }
+            for (i in 0..5) { val t = tm.measure("${i * 20}", TextStyle(color = if (i >= 4) red else ink, fontFamily = Nx.Panel, fontWeight = FontWeight.Bold, fontSize = 10.sp)); val q = pt(i / 5f, 1.155f); drawText(t, topLeft = Offset((q.x - t.size.width / 2f).coerceIn(1f, r.width - t.size.width - 1f), q.y - t.size.height / 2f)) }
+            val t = tm.measure(label, TextStyle(color = ink, fontFamily = Nx.Panel, fontSize = 13.sp)); drawText(t, topLeft = Offset(r.center.x - t.size.width / 2f, r.height * 0.60f))
+            val tip = pt(v, 1.06f); val sh = Offset(2.5.dp.toPx(), 3.dp.toPx())
+            drawLine(Color.Black.copy(alpha = 0.22f), piv + sh, tip + sh, 1.6.dp.toPx(), StrokeCap.Round)
+            drawLine(lerp(Color(0xFF17120C), Color(0xFF120C06), p), piv, tip, 1.5.dp.toPx(), StrokeCap.Round)
+            drawPath(Path().apply { moveTo(0f, 0f); lineTo(r.width * 0.5f, 0f); lineTo(r.width * 0.2f, r.height); lineTo(0f, r.height); close() }, Color.White.copy(alpha = 0.07f))
         }
+        drawRoundRect(Color(0xFF2A2116), r.topLeft, r.size, cr, style = Stroke(1.5.dp.toPx()))
     }
 }
 
-private data class Q(val a: Float, val b: Float, val c: Color, val w: Float)
+private val DIAL = listOf(60.0 to "60", 125.0 to "125", 250.0 to "250", 500.0 to "500", 1000.0 to "1k", 2000.0 to "2k", 4000.0 to "4k", 8000.0 to "8k")
+private fun dialX(f: Double) = (ln(f / 45.0) / ln(15000.0 / 45.0)).toFloat()
 
-/** Núcleo de energía: cristal suspendido entre abrazaderas blindadas. Late con los graves. */
+/** Dial de sintonía: la escala es la frecuencia, las rayas finas son la música y el haz frío es tu ecualización. */
 @Composable
-fun EnergyCore(st: ReceiverState, power: () -> Float, modifier: Modifier) {
+fun TunerDial(st: ReceiverState, shape: FloatArray, power: () -> Float, modifier: Modifier) {
+    val tm = rememberTextMeasurer(); val line = remember { Path() }
     Canvas(modifier) {
-        val t = st.sec / 1e9f % 3600f; val p = power(); val w = size.width; val h = size.height; val c = center
-        glassWindow(Rect(2.dp.toPx(), 2.dp.toPx(), w - 2.dp.toPx(), h - 2.dp.toPx()), 0f)
-        val beat = st.low.coerceIn(0f, 1f)
-        val a = p * (0.55f + 0.45f * beat)
-        drawCircle(Brush.radialGradient(listOf(Nx.Plasma.copy(alpha = 0.75f * a), Nx.Glow.copy(alpha = 0.22f * a), Color.Transparent), c, w * 0.62f), w * 0.62f, c)
-        for (k in 0..1) rotate(if (k == 0) t * 38f else -t * 24f, c) {
-            drawArc(Nx.Glow.copy(alpha = 0.15f + 0.65f * p), 0f, 110f, false, c - Offset(w * (.36f - k * .07f), w * (.36f - k * .07f)), Size(w * (.72f - k * .14f), w * (.72f - k * .14f)), style = Stroke(1.6.dp.toPx()))
-            drawArc(Nx.Glow.copy(alpha = 0.15f + 0.65f * p), 180f, 70f, false, c - Offset(w * (.36f - k * .07f), w * (.36f - k * .07f)), Size(w * (.72f - k * .14f), w * (.72f - k * .14f)), style = Stroke(1.6.dp.toPx()))
+        st.sec
+        val p = power(); val w = size.width; val top = size.height * 0.70f; val warm = Nx.Glow.copy(alpha = 0.25f + 0.75f * p)
+        val n = SPECTRUM_BANDS * 3
+        for (i in 0 until n) {
+            val u = (i + 0.5f) / n; val b = (u * SPECTRUM_BANDS - 0.5f).coerceIn(0f, SPECTRUM_BANDS - 1f); val k = b.toInt().coerceAtMost(SPECTRUM_BANDS - 2); val v = st.bars[k] + (st.bars[k + 1] - st.bars[k]) * (b - k)
+            if (v > 0.02f) drawLine(Brush.verticalGradient(listOf(Nx.Beam.copy(alpha = 0.55f * p), Nx.Beam.copy(alpha = 0.08f * p)), top * (1 - v), top), Offset(u * w, top * (1 - v)), Offset(u * w, top), 1.6.dp.toPx())
         }
-        // Cristal facetado girando sobre su eje.
-        translate(0f, h * 0.018f * sin(t * 1.7f) * p) {
-            val hh = h * (0.29f + 0.03f * beat * p); val rw = w * 0.17f; val n = 6
-            val ring = List(n) { i -> val g = t * 0.9f + (2 * PI * i / n).toFloat(); Triple(c.x + rw * cos(g), c.y + rw * 0.28f * sin(g), sin(g)) }
-            for (front in listOf(false, true)) for (i in 0 until n) {
-                val m = ring[i]; val q = ring[(i + 1) % n]; val z = (m.third + q.third) / 2
-                if ((z > 0) != front) continue
-                val shade = (0.5f + 0.5f * z)
-                val base = lerp(Color(0xFF263038), lerp(Nx.Plasma, Color(0xFFD9FFFB), shade * (0.55f + 0.45f * beat)), p)
-                for (end in listOf(-1f, 1f)) drawPath(Path().apply { moveTo(m.first, m.second); lineTo(q.first, q.second); lineTo(c.x, c.y + end * hh); close() }, lerp(base, Color.Black, if (end > 0) 0.28f else 0f).copy(alpha = if (front) 0.92f else 0.5f))
-            }
-        }
-        for (s in listOf(-1f, 1f)) { // abrazaderas
-            val y = if (s < 0) 2.dp.toPx() else h - 2.dp.toPx()
-            drawPath(Path().apply { moveTo(c.x - w * .30f, y); lineTo(c.x + w * .30f, y); lineTo(c.x + w * .14f, y - s * h * .115f); lineTo(c.x - w * .14f, y - s * h * .115f); close() }, Brush.verticalGradient(listOf(Color(0xFF8C979C), Color(0xFF2B3135)), minOf(y, y - s * h * .115f), maxOf(y, y - s * h * .115f)))
-            drawLine(Nx.Lamp.copy(alpha = 0.25f + 0.75f * p), Offset(c.x - w * .10f, y - s * h * .085f), Offset(c.x + w * .10f, y - s * h * .085f), 2.dp.toPx())
-        }
+        drawLine(warm, Offset(0f, top), Offset(w, top), 1.2.dp.toPx())
+        var f = 50.0
+        while (f < 15000) { val x = dialX(f) * w; drawLine(warm.copy(alpha = warm.alpha * 0.6f), Offset(x, top), Offset(x, top + 4.dp.toPx()), 1.dp.toPx()); f += when { f < 100 -> 10.0; f < 1000 -> 100.0; else -> 1000.0 } }
+        for ((hz, s) in DIAL) { val x = dialX(hz) * w; drawLine(warm, Offset(x, top), Offset(x, top + 7.dp.toPx()), 1.4.dp.toPx()); val t = tm.measure(s, TextStyle(color = warm, fontFamily = Nx.Panel, fontSize = 12.sp)); drawText(t, topLeft = Offset((x - t.size.width / 2).coerceIn(0f, w - t.size.width), size.height - t.size.height)) }
+        line.reset(); for (i in shape.indices) { val x = w * (i + 0.5f) / shape.size; val y = top * (1 - shape[i]).coerceIn(0.03f, 0.97f); if (i == 0) { line.moveTo(0f, y); line.lineTo(x, y) } else line.lineTo(x, y) }; line.lineTo(w, top * (1 - shape.last()).coerceIn(0.03f, 0.97f))
+        val a = 0.12f + 0.88f * p
+        drawPath(line, Nx.Beam.copy(alpha = 0.22f * p), style = Stroke(7.dp.toPx())); drawPath(line, Nx.Beam.copy(alpha = a), style = Stroke(1.8.dp.toPx()))
     }
 }
 
-/** Compuertas blindadas. [open] 0 = cerradas, 1 = abiertas. */
+/** Puertas de nogal del mueble. [open] 0 = cerradas, 1 = abiertas. */
 @Composable
-fun BlastDoors(open: () -> Float, modifier: Modifier) {
+fun CabinetDoors(open: () -> Float, modifier: Modifier) {
     Canvas(modifier) {
         val o = open(); if (o >= 1f) return@Canvas
-        val w = size.width; val h = size.height; val tooth = w * 0.10f
-        for (top in listOf(true, false)) translate(0f, (h / 2 + tooth) * o * if (top) -1 else 1) {
-            val m = h / 2
-            val p = Path().apply {
-                if (top) { moveTo(0f, 0f); lineTo(w, 0f) } else { moveTo(0f, h); lineTo(w, h) }
-                lineTo(w, m - tooth / 2); lineTo(w * .72f, m - tooth / 2); lineTo(w * .62f, m + tooth / 2); lineTo(w * .38f, m + tooth / 2); lineTo(w * .28f, m - tooth / 2); lineTo(0f, m - tooth / 2); close()
-            }
-            drawPath(p, Brush.verticalGradient(if (top) listOf(Color(0xFF15191C), Color(0xFF3A4248)) else listOf(Color(0xFF343B40), Color(0xFF101315)), if (top) 0f else m, if (top) m else h))
-            drawPath(p, Nx.Brushed); drawPath(p, Color(0xFF7B868C), style = Stroke(2.dp.toPx()))
-            val band = if (top) m - tooth / 2 - 34.dp.toPx() else m + tooth / 2 + 16.dp.toPx()
-            hazard(band, 16.dp.toPx())
-            for (k in 1..3) { val y = if (top) band * k / 4 else band + 16.dp.toPx() + (h - band) * k / 4; drawLine(Color.Black.copy(alpha = 0.6f), Offset(0f, y), Offset(w, y), 3.dp.toPx()); drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, y + 3.dp.toPx()), Offset(w, y + 3.dp.toPx()), 1.dp.toPx()); for (x in listOf(.08f, .5f, .92f)) hexBolt(Offset(w * x, y + 18.dp.toPx()), 6.dp.toPx()) }
+        val w = size.width; val h = size.height; val m = w / 2
+        for (left in listOf(true, false)) translate(m * o * if (left) -1 else 1, 0f) {
+            val at = Offset(if (left) 0f else m, 0f); val s = Size(m, h)
+            drawRect(Nx.Walnut, at, s)
+            drawRect(Brush.horizontalGradient(if (left) listOf(Color(0x55000000), Color(0x22FFFFFF), Color(0x66000000)) else listOf(Color(0x66000000), Color(0x22FFFFFF), Color(0x55000000)), at.x, at.x + m), at, s)
+            val e = 16.dp.toPx(); drawRect(Color(0x66000000), at + Offset(e, e * 2.5f), Size(m - 2 * e, h - 5 * e), style = Stroke(3.dp.toPx())); drawRect(Color(0x33FFE2B0), at + Offset(e + 3.dp.toPx(), e * 2.5f + 3.dp.toPx()), Size(m - 2 * e, h - 5 * e), style = Stroke(1.dp.toPx()))
+            val hx = if (left) m - 13.dp.toPx() else m + 7.dp.toPx(); drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFFAF1DD), Color(0xFF8E7F60)), hx, hx + 6.dp.toPx()), Offset(hx, h / 2 - 44.dp.toPx()), Size(6.dp.toPx(), 88.dp.toPx()), CornerRadius(3.dp.toPx()))
         }
+        // La luz del equipo se cuela por la rendija.
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Nx.Glow.copy(alpha = 0.7f * (1 - o)), Color.Transparent), m - 10.dp.toPx(), m + 10.dp.toPx()), Offset(m - 10.dp.toPx(), 0f), Size(20.dp.toPx(), h))
     }
 }
