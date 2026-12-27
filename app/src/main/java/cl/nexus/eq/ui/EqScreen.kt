@@ -97,6 +97,7 @@ import cl.nexus.eq.system.RouteKind
 import cl.nexus.eq.system.SoundEngine
 import cl.nexus.eq.system.SoundRepo
 import cl.nexus.eq.system.SpeakerBook
+import cl.nexus.eq.system.linkNote
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -600,6 +601,9 @@ private fun ParlantesTab(vm: EqViewModel, out: Outside, act: Actions) {
             Say("Conectado ahora", Nx.Glow, 14, bold = true)
             Say(sp.name, size = 24, bold = true, lines = 1)
             Say(if (vm.fresh == sp.name) "Es nuevo: partí con ${vm.s.presetName}. Cámbialo y quedará guardado." else "Preset ${vm.s.presetName}. Lo que ajustes queda guardado para este.", Nx.Dim, 15)
+            Spacer(Modifier.height(10.dp))
+            Say("Diagnóstico", Nx.Glow, 14, bold = true)
+            Say(linkNote(sp), Nx.Dim, 15)
             Spacer(Modifier.height(12.dp))
             Say("Limpieza", bold = true, size = 17)
             Say("Si satura, súbela de a un paso hasta que suene limpio. Frena el grave fuerte y baja un poco el nivel.", Nx.Dim, 15, Modifier.padding(bottom = 8.dp))

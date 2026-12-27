@@ -51,13 +51,37 @@ fun hintFor(name: String): Hint? {
         "powerboost" in n -> Hint(50.0, "rock", 1)
         "hypebass" in n -> Hint(110.0, "rock", 1)
         "rockwood" in n -> Hint(100.0, "rock", 1)
-        "blik" in n && ("bassone" in n || "bassgo" in n || "cube" in n) -> Hint(80.0, "parlante_pequeno", 1)
-        "blik" in n -> Hint(80.0, "rock", 1)
+        "blik" in n -> blikModel(n)
         "a789" in n -> null // radio del auto: depende de los parlantes y filtros del vehículo
         "aiwa" in n || "aws" in n -> Hint(80.0, "rock")
         "zealot" in n -> Hint(90.0, "parlante_pequeno")
         else -> null
     }
+}
+
+/**
+ * Modelos Blik del catálogo (Mercado Libre, Falabella, Jumbo, Ripley, Lider), según el nombre Bluetooth normalizado.
+ * Los pisos son provisionales: se ajustan con la medición de los BassGo, no con fichas del fabricante.
+ */
+private fun blikModel(n: String): Hint = when {
+    "bassone" in n || "bassgo" in n || "cube" in n || "live" in n -> Hint(80.0, "parlante_pequeno", 1)
+    "powerbass" in n || "moonlight" in n -> Hint(55.0, "rock", 1)
+    "revo" in n || "lightup" in n || "screamer" in n || "voice" in n -> Hint(100.0, "parlante_pequeno", 0)
+    "bookshelf" in n || "fidelity" in n -> Hint(70.0, "rock", 0)
+    else -> Hint(80.0, "rock", 1)
+}
+
+/**
+ * Diagnóstico corto de la salida: cómo está sonando ahora y qué revisar si no suena.
+ * Sin dependencias de Android, para probarlo en JVM.
+ */
+fun linkNote(s: Speaker): String = when (s.kind) {
+    RouteKind.PHONE -> "Sonando por el teléfono. Conecta un parlante Bluetooth para usar su sonido."
+    RouteKind.WIRED -> "Sonando por cable o audífonos. Los perfiles de parlante no se aplican aquí."
+    RouteKind.USB -> "Sonando por USB. Si no suena, revisa que sea la salida activa en el teléfono."
+    RouteKind.BLUETOOTH ->
+        if (hintFor(s.name) != null) "Parlante conocido: partió con su perfil. Si no suena, revisa el volumen del teléfono y que sea la salida activa."
+        else "Parlante nuevo: partió con sonido neutro. Si no suena, revisa que sea la salida activa en el teléfono."
 }
 
 /** Libreta de parlantes: recuerda el sonido de cada uno y elige cuál corresponde. Sin dependencias de Android. */

@@ -53,6 +53,31 @@ class SpeakerBookTest {
         }
     }
 
+    /** v5.1: modelos Blik del catálogo reciben su perfil; el nombre manda, no el orden de la lista. */
+    @Test fun blikCatalog_getsItsProfile_andEveryPresetExists() {
+        val expect = mapOf(
+            "BLIK-BASSGO-CRE" to Pair("parlante_pequeno", 1), "Parlante Bluetooth Blik Live Pro 15W" to Pair("parlante_pequeno", 1),
+            "Blik Powerbass30 30W" to Pair("rock", 1), "Blik Moonlight 60w" to Pair("rock", 1), "Blik Powerboost 180W" to Pair("rock", 1),
+            "Blik Revo Lite Karaoke" to Pair("parlante_pequeno", 0), "Blik Lightup900" to Pair("parlante_pequeno", 0),
+            "Blik Bookshelf One 70W" to Pair("rock", 0), "Blik Fidelity 60W" to Pair("rock", 0), "BLIK-ROCKWOOD" to Pair("rock", 1),
+            "Blik Bass 300 80W" to Pair("rock", 1), "Blik Hypebass40" to Pair("rock", 1),
+        )
+        for ((n, pc) in expect) {
+            val h = hintFor(n)!!
+            assertEquals(n, pc.first, h.presetId); assertEquals(n, pc.second, h.clean); assertTrue(n, Presets.byId(h.presetId) != null)
+            assertTrue(n, h.floorHz in SpeakerBook.FLOOR_MIN..SpeakerBook.FLOOR_MAX)
+        }
+    }
+
+    @Test fun linkNote_saysWhatToCheck_perRoute() {
+        fun sp(kind: RouteKind, name: String) = Speaker("id", name, kind)
+        assertTrue(linkNote(sp(RouteKind.PHONE, "Este teléfono")).contains("teléfono"))
+        assertTrue(linkNote(sp(RouteKind.WIRED, "Salida de cable")).contains("cable"))
+        assertTrue(linkNote(sp(RouteKind.USB, "USB")).contains("USB"))
+        assertTrue(linkNote(sp(RouteKind.BLUETOOTH, "BLIK-BASSGO")).contains("conocido"))
+        assertTrue(linkNote(sp(RouteKind.BLUETOOTH, "Parlante raro")).contains("neutro"))
+    }
+
     @Test fun corruptBook_startsClean() { val kv = Mem(); kv.putString("speakers_v31", "{no"); assertEquals(SpeakerBook.PHONE_ID, SpeakerBook(kv).current.id) }
 
     @Test fun guard_sparesTheFloor_andCutsBelow() {

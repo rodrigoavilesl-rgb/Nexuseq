@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.1.0 — 2026-12-26 · Prototipo Blik (versionCode 15)
+- **Perfiles para el catálogo Blik:** BassGo, Live y Live Pro, Powerbass, Moonlight, Powerboost, Rockwood, Revo, Lightup, Screamer, Voice, Bookshelf y Fidelity arrancan con su sonido y su nivel de limpieza. Los pisos de grave son provisionales: se ajustan con la medición de los BassGo.
+- **Diagnóstico en Parlantes:** una línea que dice cómo está saliendo el sonido (teléfono, cable, USB o Bluetooth, conocido o nuevo) y qué revisar si no suena.
+- **Sin marca:** nombres y colores propios; no usa logo ni marca Blik. La app de Blik (Blik EQ) no se usa ni se conecta.
+- **Limitación conocida:** NEXUS.EQ corrige el sonido del sistema; no lee la batería ni habla con el protocolo del parlante. Emparejar sigue siendo tarea del teléfono.
+
 ## v5.0.0 — 2026-12-26 · Fusión 2.5 + 3.1 (versionCode 14)
 **Causa de la saturación.** El refuerzo grave usaba el `BassBoost` de Android, que suma nivel sin que el margen automático lo descuente; en simulación llegaba a +6 dB sobre el tope y recortaba 25 % de las muestras. Ese refuerzo y el amplificador sobreviven al cambio de preset y el Puente no lo mostraba. Los presets solos no recortan (v2.5, v3 y v4: 0 %).
 - **Refuerzo grave propio**, dentro de las 96 bandas y con margen descontado. El `BassBoost` de Android queda siempre apagado.
