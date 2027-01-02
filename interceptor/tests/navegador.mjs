@@ -4,9 +4,9 @@ const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const C = {
   async 'toque real dispara, suena y derriba'(p) {
-    await p.tap('#bJugar'); await p.waitForFunction(() => __ix.son.listo, null, { timeout: 30000 });
+    await p.tap('#bJugar'); await p.waitForFunction(() => __ix.son.listo && __ix.son.pista?.k === 'batalla1' && __ix.son.pista.s.length === 2, null, { timeout: 30000, polling: 100 });
     const a = await p.evaluate(() => { const X = __ix, c = X.son.c, n = window.an = c.createAnalyser(); n.fftSize = 32768; X.son.fx.connect(n); const m = window.am = c.createAnalyser(); m.fftSize = 32768; X.son.duck.connect(m); X.sim.cola = [{ t: 1e9 }]; X.sim.en = []; X.sim.nace('roca', { x: 5, y: 100, vx: 0, vy: 0 }); X.sim.en[0].hp = 1; const q = X.esc.proy(5, 100); return { buf: Object.keys(X.son.b).length, est: c.state, pista: X.son.pista?.k, x: q.x, y: q.y }; });
-    assert.equal(a.buf, 41); assert.equal(a.est, 'running'); assert.equal(a.pista, 'batalla1'); await p.touchscreen.tap(a.x, a.y); await p.waitForFunction(() => __ix.sim.bajas > 0, null, { timeout: 20000 }); await p.waitForTimeout(350);
+    assert.ok(a.buf >= 58, 'efectos ' + a.buf); assert.equal(a.est, 'running'); assert.equal(a.pista, 'batalla1'); await p.touchscreen.tap(a.x, a.y); await p.waitForFunction(() => __ix.sim.bajas > 0, null, { timeout: 20000 }); await p.waitForTimeout(350);
     const r = await p.evaluate(() => [an, am].map(n => { const d = new Float32Array(32768); n.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); })); assert.ok(r[0] > .05 && r[1] > .05, 'sin senal ' + r); return `pico efectos ${r[0].toFixed(2)}, musica ${r[1].toFixed(2)}`;
   },
   async 'toque apunta al punto correcto en toda la pantalla'(p) { const e = await p.evaluate(() => { __ix.esc.tamano(412, 892, 104); let m = 0; for (let x = -48; x <= 48; x += 8) for (let y = 8; y < __ix.esc.top; y += 9) { const q = __ix.esc.proy(x, y), r = __ix.esc.apuntar(q.x, q.y); m = Math.max(m, Math.hypot(r.x - x, r.y - y)); } return m; }); assert.ok(e < .05, e); return `error max ${e.toFixed(4)}`; },

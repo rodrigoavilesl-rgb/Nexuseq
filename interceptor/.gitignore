@@ -6,3 +6,4 @@ android/app/src/main/assets/
 android/local.properties
 node_modules/
 src/audio.gen.js
+afiche/afiche.html
