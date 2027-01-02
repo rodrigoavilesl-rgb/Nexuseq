@@ -7,3 +7,5 @@ android/local.properties
 node_modules/
 src/audio.gen.js
 afiche/afiche.html
+video/INTERCEPTOR-trailer.mp4
+__pycache__/

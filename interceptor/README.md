@@ -11,6 +11,9 @@ Juego 3D de defensa antiaérea sobre Limache para Android. Funciona sin internet
 - **v1.1.0**: sonido rehecho. Explosiones con golpe en medios (audibles en parlante), sonido propio por material, armas nuevas de oido, sirena, motores y truenos, musica mas larga con capa que sube segun el combate, perfiles Parlante y Audifonos, y salida sin recorte. Afiche en `afiche/`.
 - **v1.0.0**: primera version.
 
+## Trailer
+`video/tomas.mjs <carpeta>` dibuja las tomas cuadro a cuadro con el juego real (unos 10 min) y `python3 video/montar.py <carpeta>` las monta con sonido. Necesita `afiche/afiche.html` (`node afiche/generar.mjs`). Cortes al compas de `batalla1` (172 bpm).
+
 ## Estructura
 - `src/sim.js`: reglas, oleadas, armas, enemigos y economía. Sin dependencias de pantalla. **El balance se ajusta aquí** (`ARMAS`, `ENEMIGOS`, `MEJORAS`).
 - `src/modelos.js`: modelos 3D procedurales (edificios, enemigos, jefes).
